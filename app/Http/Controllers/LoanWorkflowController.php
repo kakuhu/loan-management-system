@@ -16,6 +16,8 @@ class LoanWorkflowController extends Controller
             return redirect()->route('loan.officer.login');
         }
 
+        abort_unless((int) $applicant->created_by === (int) session('staff_id'), 403);
+
         $applicant->update([
             'loan_status' => 'PENDING_REVIEW',
             'source' => $applicant->source ?? 'loan_officer',

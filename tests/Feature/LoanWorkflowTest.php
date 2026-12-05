@@ -8,6 +8,7 @@ use App\Models\Applicant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -15,10 +16,110 @@ class LoanWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_user_login_is_removed_and_dashboard_redirects_to_landing(): void
+    {
+        $this->get('/login')->assertNotFound();
+        $this->post('/login')->assertNotFound();
+        $this->get('/dashboard')->assertRedirect(route('landing'));
+    }
+
+    public function test_admin_login_rejects_staff_accounts(): void
+    {
+        Admin::create([
+            'username' => 'staff-only',
+            'password' => Hash::make('password123'),
+            'role' => 'loan_officer',
+        ]);
+
+        $response = $this->post(route('admin.login.submit'), [
+            'username' => 'staff-only',
+            'password' => 'password123',
+        ]);
+
+        $response->assertRedirect()->assertSessionMissing('admin_id');
+    }
+
+    public function test_admin_access_is_revoked_when_account_role_changes(): void
+    {
+        $admin = Admin::create([
+            'username' => 'demoted-admin',
+            'password' => Hash::make('password123'),
+            'role' => 'admin',
+        ]);
+        $admin->update(['role' => 'loan_officer']);
+
+        $this->withSession(['admin_id' => $admin->id])
+            ->get(route('admin.dashboard'))
+            ->assertRedirect(route('admin.login'));
+    }
+
+    public function test_staff_access_is_revoked_when_account_role_changes(): void
+    {
+        $staff = Admin::create([
+            'username' => 'demoted-officer',
+            'password' => Hash::make('password123'),
+            'role' => 'loan_officer',
+        ]);
+        $staff->update(['role' => 'credit_officer']);
+
+        $this->withSession([
+            'staff_id' => $staff->id,
+            'staff_role' => 'loan_officer',
+        ])->get(route('loan.officer.dashboard'))
+            ->assertRedirect(route('loan.officer.login'))
+            ->assertSessionMissing('staff_id');
+    }
+
+    public function test_login_rate_limit_blocks_repeated_failed_attempts(): void
+    {
+        $username = 'rate-limit-test';
+        $ip = '192.0.2.88';
+        $identifierKey = 'auth-login:identifier:' . hash('sha256', $username . '|' . $ip);
+        $ipKey = 'auth-login:ip:' . hash('sha256', $ip);
+        RateLimiter::clear($identifierKey);
+        RateLimiter::clear($ipKey);
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->withServerVariables(['REMOTE_ADDR' => $ip])
+                ->post(route('admin.login.submit'), [
+                    'username' => $username,
+                    'password' => 'incorrect-password',
+                ])->assertRedirect();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->post(route('admin.login.submit'), [
+                'username' => $username,
+                'password' => 'incorrect-password',
+            ])->assertTooManyRequests()
+            ->assertHeader('Retry-After');
+
+        RateLimiter::clear($identifierKey);
+        RateLimiter::clear($ipKey);
+    }
+
+    public function test_logout_invalidates_staff_and_admin_session_data(): void
+    {
+        $this->withSession([
+            'admin_id' => 1,
+            'staff_id' => 1,
+            'staff_role' => 'admin',
+        ])->post(route('logout'))
+            ->assertRedirect(route('landing'))
+            ->assertSessionMissing('admin_id')
+            ->assertSessionMissing('staff_id');
+    }
+
     public function test_loan_officer_can_submit_stock_of_item_sold_as_text(): void
     {
+        $loanOfficer = Admin::create([
+            'username' => 'loan-officer-submitter',
+            'password' => Hash::make('password123'),
+            'role' => 'loan_officer',
+        ]);
+
         $response = $this->withSession([
-            'staff_id' => 1,
+            'staff_id' => $loanOfficer->id,
             'staff_role' => 'loan_officer',
         ])->post(route('loan.officer.applications.store'), [
             'name' => 'Jane Doe',
@@ -37,9 +138,51 @@ class LoanWorkflowTest extends TestCase
         );
     }
 
+    public function test_loan_officer_cannot_submit_another_officers_application(): void
+    {
+        $loanOfficer = Admin::create([
+            'username' => 'owner-officer',
+            'password' => Hash::make('password123'),
+            'role' => 'loan_officer',
+        ]);
+        $otherOfficer = Admin::create([
+            'username' => 'other-officer',
+            'password' => Hash::make('password123'),
+            'role' => 'loan_officer',
+        ]);
+        $applicant = Applicant::create([
+            'name' => 'Other Officer Client',
+            'email' => 'other-client@example.com',
+            'nrc' => '987654/32/1',
+            'contacts' => '0977000000',
+            'loan_amount' => 5000,
+            'loan_duration' => 12,
+            'loan_status' => 'SUBMITTED',
+            'source' => 'loan_officer',
+            'created_by' => $otherOfficer->id,
+            'reg_date' => now()->toDateString(),
+        ]);
+
+        $this->withSession([
+            'staff_id' => $loanOfficer->id,
+            'staff_role' => 'loan_officer',
+        ])->post(route('loan.officer.submit', $applicant))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('applicants', [
+            'id' => $applicant->id,
+            'loan_status' => 'SUBMITTED',
+        ]);
+    }
+
     public function test_admin_dashboard_lists_uploaded_documents(): void
     {
         Storage::fake('public');
+        Admin::create([
+            'username' => 'documents-admin',
+            'password' => Hash::make('password123'),
+            'role' => 'admin',
+        ]);
 
         Applicant::create([
             'name' => 'Jane Doe',
@@ -67,6 +210,12 @@ class LoanWorkflowTest extends TestCase
 
     public function test_admin_dashboard_uses_legacy_file_folder_preview_when_storage_link_is_missing(): void
     {
+        Admin::create([
+            'username' => 'legacy-admin',
+            'password' => Hash::make('password123'),
+            'role' => 'admin',
+        ]);
+
         $legacyFileDir = public_path('file');
         if (! is_dir($legacyFileDir)) {
             mkdir($legacyFileDir, 0777, true);
@@ -248,7 +397,7 @@ class LoanWorkflowTest extends TestCase
         $agent = Admin::create([
             'username' => 'fieldagent1',
             'password' => Hash::make('password123'),
-            'role' => 'loan_officer',
+            'role' => 'field_agent',
         ]);
 
         Applicant::create([
@@ -490,7 +639,7 @@ class LoanWorkflowTest extends TestCase
         $registerResponse->assertRedirect('/field-agent/dashboard');
         $this->assertDatabaseHas('admins', [
             'username' => 'fieldagent1',
-            'role' => 'loan_officer',
+            'role' => 'field_agent',
         ]);
 
         $dashboardResponse = $this->withSession(['admin_id' => 1, 'admin_name' => 'adminuser'])->get('/admin/dashboard');

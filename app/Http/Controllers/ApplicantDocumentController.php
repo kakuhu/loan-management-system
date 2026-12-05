@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Admin;
 use App\Models\Applicant;
 use App\Models\LoanFormDocument;
 use Illuminate\Support\Str;
@@ -26,8 +27,21 @@ class ApplicantDocumentController extends Controller
 
     public function downloadApplicantDocument(Applicant $applicant, string $document)
     {
+        $adminId = session('admin_id');
+        $staffId = session('staff_id');
+        $staffRole = session('staff_role');
+        $isAdmin = $adminId && Admin::query()
+            ->whereKey($adminId)
+            ->where('role', 'admin')
+            ->exists();
+        $isStaff = $staffId && in_array($staffRole, ['loan_officer', 'field_agent', 'credit_officer'])
+            && Admin::query()
+                ->whereKey($staffId)
+                ->where('role', $staffRole)
+                ->exists();
+
         abort_unless(
-            session('admin_id') || in_array(session('staff_role'), ['loan_officer', 'field_agent', 'credit_officer']),
+            $isAdmin || $isStaff,
             403
         );
 

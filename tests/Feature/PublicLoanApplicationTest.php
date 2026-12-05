@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Applicant;
+use App\Models\Admin;
 use App\Models\LoanFormDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -38,8 +39,13 @@ class PublicLoanApplicationTest extends TestCase
     public function test_admin_can_upload_a_collateral_form_for_public_download(): void
     {
         Storage::fake('local');
+        $admin = Admin::create([
+            'username' => 'upload-admin',
+            'password' => 'hashed-password',
+            'role' => 'admin',
+        ]);
 
-        $response = $this->withSession(['admin_id' => 1])->post(route('admin.collateral_form.update'), [
+        $response = $this->withSession(['admin_id' => $admin->id])->post(route('admin.collateral_form.update'), [
             'collateral_form' => UploadedFile::fake()->create('collateral-form.pdf', 100, 'application/pdf'),
         ]);
 
@@ -138,7 +144,16 @@ class PublicLoanApplicationTest extends TestCase
         $this->get(route('applicant.document.download', [$applicant, 'nrc_document']))
             ->assertForbidden();
 
-        $this->withSession(['staff_role' => 'credit_officer'])
+        $creditOfficer = Admin::create([
+            'username' => 'document-credit-officer',
+            'password' => 'hashed-password',
+            'role' => 'credit_officer',
+        ]);
+
+        $this->withSession([
+            'staff_id' => $creditOfficer->id,
+            'staff_role' => $creditOfficer->role,
+        ])
             ->get(route('applicant.document.download', [$applicant, 'nrc_document']))
             ->assertOk()
             ->assertDownload();

@@ -12,7 +12,7 @@ class DashboardController extends Controller
     public function userDashboard()
     {
         if (! session('user_id')) {
-            return redirect()->route('user.login');
+            return redirect()->route('landing');
         }
 
         $userName = session('user_name', 'Customer');

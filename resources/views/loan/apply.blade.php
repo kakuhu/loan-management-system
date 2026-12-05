@@ -66,7 +66,7 @@
                             </div>
                             <div class="col-12">
                                 <label class="form-label" for="contacts">Phone Number <span class="text-danger">*</span></label>
-                                <input id="contacts" type="tel" name="contacts" value="{{ old('contacts') }}" class="form-control" placeholder="+260 ..." maxlength="15" required>
+                                <input id="contacts" type="number" name="contacts" value="{{ old('contacts') }}" class="form-control" placeholder="+260 ..." maxlength="15" required>
                             </div>
                             <div class="col-12"><span class="form-label">Residential Address <span class="text-danger">*</span></span></div>
                             <div class="col-12">
@@ -104,7 +104,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="next_of_kin_phone">Phone Number</label>
-                                <input id="next_of_kin_phone" type="tel" name="next_of_kin_phone" value="{{ old('next_of_kin_phone') }}" class="form-control" maxlength="15" required>
+                                <input id="next_of_kin_phone" type="number" name="next_of_kin_phone" value="{{ old('next_of_kin_phone') }}" class="form-control" maxlength="15" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="next_of_kin_relationship">Relationship</label>
@@ -156,7 +156,7 @@
                         <div class="row g-3 mt-1">
                             <div class="col-12">
                                 <label class="form-label" for="nrc">NRC Number <span class="text-danger">*</span></label>
-                                <input id="nrc" type="text" name="nrc" value="{{ old('nrc') }}" class="form-control" maxlength="15" required>
+                                <input id="nrc" type="text" name="nrc" value="{{ old('nrc') }}" class="form-control" maxlength="11" inputmode="numeric" pattern="[0-9]{6}/[0-9]{2}/[0-9]" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="nrc_document">NRC (front and back) <span class="text-danger">*</span></label>
@@ -370,5 +370,29 @@
         }
     })();
 })();
+</script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const nrcInput = document.getElementById('nrc');
+
+    if (!nrcInput) return;
+
+    nrcInput.addEventListener('input', function (e) {
+        let value = e.target.value.replace(/\D/g, '');
+
+        value = value.substring(0, 9);
+
+        if (value.length > 6) {
+            value = value.substring(0, 6) + '/' + value.substring(6);
+        }
+
+        if (value.length > 9) {
+            value = value.substring(0, 9) + '/' + value.substring(9);
+        }
+
+        e.target.value = value;
+    });
+});
 </script>
 @endsection
