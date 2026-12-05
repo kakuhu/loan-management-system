@@ -32,27 +32,27 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Client Full Name</label>
-                                <input type="text" name="name" class="form-control form-control-lg rounded-4" required>
+                                <input type="text" name="name" class="form-control form-control-lg rounded-4" maxlength="30" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Date of birth</label>
-                                <input type="date" name="date_of_birth" class="form-control form-control-lg rounded-4">
+                                <input type="date" name="date_of_birth" class="form-control form-control-lg rounded-4" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Email</label>
-                                <input type="email" name="email" class="form-control form-control-lg rounded-4" required>
+                                <input type="email" name="email" class="form-control form-control-lg rounded-4" maxlength="20" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">NRC</label>
-                                <input type="text" name="nrc" class="form-control form-control-lg rounded-4" required>
+                                <input type="text" name="nrc" class="form-control form-control-lg rounded-4" maxlength="15" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Phone Number</label>
-                                <input type="text" name="contacts" class="form-control form-control-lg rounded-4" required>
+                                <input type="text" name="contacts" class="form-control form-control-lg rounded-4" maxlength="15" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Cell Number</label>
-                                <input type="text" name="cell_number" class="form-control form-control-lg rounded-4">
+                                <input type="text" name="cell_number" class="form-control form-control-lg rounded-4" maxlength="15">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">GPS coordinates &amp; location</label>
@@ -60,7 +60,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Location</label>
-                                <input type="text" name="location" class="form-control form-control-lg rounded-4" placeholder="Town/Area/Province">
+                                <input type="text" name="location" class="form-control form-control-lg rounded-4" placeholder="Town/Area/Province" maxlength="20">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Marital status</label>
@@ -74,7 +74,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Spouse Name</label>
-                                <input type="text" name="spouse_name" class="form-control form-control-lg rounded-4">
+                                <input type="text" name="spouse_name" class="form-control form-control-lg rounded-4" maxlength="30">
                             </div>
                         </div>
                     </div>
@@ -84,7 +84,7 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Type of Business</label>
-                                <input type="text" name="business_type" class="form-control form-control-lg rounded-4">
+                                <input type="text" name="business_type" class="form-control form-control-lg rounded-4" maxlength="30">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Years of experience</label>
@@ -92,7 +92,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Stock of item sold</label>
-                                <input type="text" name="stock_of_item_sold" class="form-control form-control-lg rounded-4">
+                                <input type="text" name="stock_of_item_sold" class="form-control form-control-lg rounded-4" maxlength="10">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Average daily sales</label>

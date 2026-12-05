@@ -45,7 +45,7 @@
                     </div>
                 <?php endif; ?>
 
-                <form method="POST" action="<?php echo e(route('loan.store')); ?>" enctype="multipart/form-data">
+                <form id="loan-application-form" method="POST" action="<?php echo e(route('loan.store')); ?>" enctype="multipart/form-data">
                     <?php echo csrf_field(); ?>
 
                     <section class="application-section mt-0">
@@ -54,57 +54,57 @@
                             <div class="col-12"><span class="form-label">Applicant Name <span class="text-danger">*</span></span></div>
                             <div class="col-md-6">
                                 <label class="form-label" for="first_name">First Name</label>
-                                <input id="first_name" type="text" name="first_name" value="<?php echo e(old('first_name')); ?>" class="form-control" required>
+                                <input id="first_name" type="text" name="first_name" value="<?php echo e(old('first_name')); ?>" class="form-control" maxlength="30" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="last_name">Last Name</label>
-                                <input id="last_name" type="text" name="last_name" value="<?php echo e(old('last_name')); ?>" class="form-control" required>
+                                <input id="last_name" type="text" name="last_name" value="<?php echo e(old('last_name')); ?>" class="form-control" maxlength="30" required>
                             </div>
                             <div class="col-12">
                                 <label class="form-label" for="email">Email Address <span class="text-danger">*</span></label>
-                                <input id="email" type="email" name="email" value="<?php echo e(old('email')); ?>" class="form-control" required>
+                                <input id="email" type="email" name="email" value="<?php echo e(old('email')); ?>" class="form-control" maxlength="20" required>
                             </div>
                             <div class="col-12">
                                 <label class="form-label" for="contacts">Phone Number <span class="text-danger">*</span></label>
-                                <input id="contacts" type="tel" name="contacts" value="<?php echo e(old('contacts')); ?>" class="form-control" placeholder="+260 ..." required>
+                                <input id="contacts" type="tel" name="contacts" value="<?php echo e(old('contacts')); ?>" class="form-control" placeholder="+260 ..." maxlength="15" required>
                             </div>
                             <div class="col-12"><span class="form-label">Residential Address <span class="text-danger">*</span></span></div>
                             <div class="col-12">
                                 <label class="form-label" for="residential_address">Street Address</label>
-                                <input id="residential_address" type="text" name="residential_address" value="<?php echo e(old('residential_address')); ?>" class="form-control" required>
+                                <input id="residential_address" type="text" name="residential_address" value="<?php echo e(old('residential_address')); ?>" class="form-control" maxlength="30" required>
                             </div>
                             <div class="col-12">
                                 <label class="form-label" for="residential_address_line_2">Street Address Line 2</label>
-                                <input id="residential_address_line_2" type="text" name="residential_address_line_2" value="<?php echo e(old('residential_address_line_2')); ?>" class="form-control">
+                                <input id="residential_address_line_2" type="text" name="residential_address_line_2" value="<?php echo e(old('residential_address_line_2')); ?>" class="form-control" maxlength="30">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="city">City <span class="text-danger">*</span></label>
-                                <input id="city" type="text" name="city" value="<?php echo e(old('city')); ?>" class="form-control" required>
+                                <input id="city" type="text" name="city" value="<?php echo e(old('city')); ?>" class="form-control" maxlength="20" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="state">State / Province <span class="text-danger">*</span></label>
-                                <input id="state" type="text" name="state" value="<?php echo e(old('state')); ?>" class="form-control" required>
+                                <input id="state" type="text" name="state" value="<?php echo e(old('state')); ?>" class="form-control" maxlength="20" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="zip_code">Zip Code</label>
-                                <input id="zip_code" type="text" name="zip_code" value="<?php echo e(old('zip_code')); ?>" class="form-control">
+                                <input id="zip_code" type="text" name="zip_code" value="<?php echo e(old('zip_code')); ?>" maxlength="10" class="form-control">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="country">Country <span class="text-danger">*</span></label>
-                                <input id="country" type="text" name="country" value="<?php echo e(old('country', 'Zambia')); ?>" class="form-control" required>
+                                <input id="country" type="text" name="country" value="<?php echo e(old('country', 'Zambia')); ?>" class="form-control" maxlength="20" required>
                             </div>
                             <div class="col-12"><span class="form-label">Next of Kin <span class="text-danger">*</span></span></div>
                             <div class="col-md-6">
                                 <label class="form-label" for="next_of_kin_first_name">First Name</label>
-                                <input id="next_of_kin_first_name" type="text" name="next_of_kin_first_name" value="<?php echo e(old('next_of_kin_first_name')); ?>" class="form-control" required>
+                                <input id="next_of_kin_first_name" type="text" name="next_of_kin_first_name" value="<?php echo e(old('next_of_kin_first_name')); ?>" class="form-control" maxlength="30" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="next_of_kin_last_name">Last Name</label>
-                                <input id="next_of_kin_last_name" type="text" name="next_of_kin_last_name" value="<?php echo e(old('next_of_kin_last_name')); ?>" class="form-control" required>
+                                <input id="next_of_kin_last_name" type="text" name="next_of_kin_last_name" value="<?php echo e(old('next_of_kin_last_name')); ?>" class="form-control" maxlength="30" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="next_of_kin_phone">Phone Number</label>
-                                <input id="next_of_kin_phone" type="tel" name="next_of_kin_phone" value="<?php echo e(old('next_of_kin_phone')); ?>" class="form-control" required>
+                                <input id="next_of_kin_phone" type="tel" name="next_of_kin_phone" value="<?php echo e(old('next_of_kin_phone')); ?>" class="form-control" maxlength="15" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="next_of_kin_relationship">Relationship</label>
@@ -123,15 +123,15 @@
                         <div class="row g-3 mt-1">
                             <div class="col-md-6">
                                 <label class="form-label" for="employer_name">Employer Name <span class="text-danger">*</span></label>
-                                <input id="employer_name" type="text" name="employer_name" value="<?php echo e(old('employer_name')); ?>" class="form-control" required>
+                                <input id="employer_name" type="text" name="employer_name" value="<?php echo e(old('employer_name')); ?>" class="form-control" maxlength="30" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="job_title">Job Title <span class="text-danger">*</span></label>
-                                <input id="job_title" type="text" name="job_title" value="<?php echo e(old('job_title')); ?>" class="form-control" required>
+                                <input id="job_title" type="text" name="job_title" value="<?php echo e(old('job_title')); ?>" class="form-control" maxlength="30" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="employee_number">Employee Number <span class="text-danger">*</span></label>
-                                <input id="employee_number" type="text" name="employee_number" value="<?php echo e(old('employee_number')); ?>" class="form-control" required>
+                                <input id="employee_number" type="text" name="employee_number" value="<?php echo e(old('employee_number')); ?>" class="form-control" maxlength="15" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="monthly_net_salary">Monthly Net Salary (K) <span class="text-danger">*</span></label>
@@ -156,7 +156,7 @@
                         <div class="row g-3 mt-1">
                             <div class="col-12">
                                 <label class="form-label" for="nrc">NRC Number <span class="text-danger">*</span></label>
-                                <input id="nrc" type="text" name="nrc" value="<?php echo e(old('nrc')); ?>" class="form-control" required>
+                                <input id="nrc" type="text" name="nrc" value="<?php echo e(old('nrc')); ?>" class="form-control" maxlength="15" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="nrc_document">NRC (front and back) <span class="text-danger">*</span></label>
@@ -217,6 +217,160 @@
         </div>
     </div>
 </div>
+<script>
+(() => {
+    const form = document.getElementById('loan-application-form');
+    const fileInputs = Array.from(form.querySelectorAll('input[type="file"]'));
+    const submitButton = form.querySelector('button[type="submit"]');
+    const shouldRestoreFiles = <?php echo json_encode($errors->any(), 15, 512) ?>;
+    const draftIdKey = 'loan-application-file-draft';
+    const expiresAfter = 24 * 60 * 60 * 1000;
+    const originalNoValidate = form.noValidate;
+    let draftId = sessionStorage.getItem(draftIdKey);
+    let database;
+    let restorationPromise;
+
+    if (!draftId) {
+        draftId = window.crypto && window.crypto.randomUUID
+            ? window.crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        sessionStorage.setItem(draftIdKey, draftId);
+    }
+
+    function showNotice(message) {
+        let notice = document.getElementById('file-recovery-notice');
+        if (!notice) {
+            notice = document.createElement('div');
+            notice.id = 'file-recovery-notice';
+            notice.className = 'alert alert-warning';
+            notice.setAttribute('role', 'alert');
+            form.parentNode.insertBefore(notice, form);
+        }
+        notice.textContent = message;
+    }
+
+    function openDatabase() {
+        return new Promise((resolve, reject) => {
+            const request = window.indexedDB.open('loan-application-drafts', 1);
+            request.onupgradeneeded = () => request.result.createObjectStore('files', { keyPath: 'key' });
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    function getDraftFiles() {
+        return new Promise((resolve, reject) => {
+            const transaction = database.transaction('files', 'readonly');
+            const request = transaction.objectStore('files').getAll();
+            request.onsuccess = () => resolve(request.result.filter(file => file.key.startsWith(`${draftId}:`)));
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    function saveInput(input) {
+        return new Promise((resolve, reject) => {
+            const transaction = database.transaction('files', 'readwrite');
+            const store = transaction.objectStore('files');
+            const key = `${draftId}:${input.name}`;
+            if (input.files.length) {
+                const file = input.files[0];
+                store.put({
+                    key,
+                    file,
+                    name: file.name,
+                    type: file.type,
+                    lastModified: file.lastModified,
+                    expiresAt: Date.now() + expiresAfter
+                });
+            } else {
+                store.delete(key);
+            }
+            transaction.oncomplete = resolve;
+            transaction.onerror = () => reject(transaction.error);
+        });
+    }
+
+    function clearDraftFiles() {
+        return new Promise((resolve, reject) => {
+            const transaction = database.transaction('files', 'readwrite');
+            const store = transaction.objectStore('files');
+            const request = store.getAll();
+            request.onsuccess = () => request.result
+                .filter(file => file.key.startsWith(`${draftId}:`) || file.expiresAt <= Date.now())
+                .forEach(file => store.delete(file.key));
+            request.onerror = () => reject(request.error);
+            transaction.oncomplete = resolve;
+            transaction.onerror = () => reject(transaction.error);
+        });
+    }
+
+    if (!window.indexedDB || !window.DataTransfer) {
+        showNotice('Your browser does not support recovering selected files. If submission fails, you may need to select them again.');
+        return;
+    }
+
+    form.noValidate = true;
+    submitButton.disabled = true;
+
+    const databasePromise = openDatabase();
+    fileInputs.forEach(input => {
+        input.addEventListener('change', async () => {
+            try {
+                database = await databasePromise;
+                await saveInput(input);
+            } catch (error) {
+                showNotice('Your browser could not save the selected files for recovery. If submission fails, you may need to select them again.');
+            }
+        });
+    });
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        await restorationPromise;
+        if (!form.reportValidity()) {
+            return;
+        }
+        try {
+            database = await databasePromise;
+            await Promise.all(fileInputs.map(saveInput));
+        } catch (error) {
+            showNotice('Your browser could not save the selected files for recovery. The form will still be submitted.');
+        }
+        form.noValidate = true;
+        HTMLFormElement.prototype.submit.call(form);
+    });
+
+    restorationPromise = (async () => {
+        try {
+            database = await databasePromise;
+            if (shouldRestoreFiles) {
+                const savedFiles = await getDraftFiles();
+                for (const savedFile of savedFiles) {
+                    if (savedFile.expiresAt <= Date.now()) {
+                        continue;
+                    }
+                    const input = fileInputs.find(fileInput => fileInput.name === savedFile.key.slice(draftId.length + 1));
+                    if (input && !input.files.length) {
+                        const transfer = new DataTransfer();
+                        transfer.items.add(new File([savedFile.file], savedFile.name, {
+                            type: savedFile.type,
+                            lastModified: savedFile.lastModified
+                        }));
+                        input.files = transfer.files;
+                    }
+                }
+            } else {
+                await clearDraftFiles();
+            }
+        } catch (error) {
+            showNotice('Your browser could not recover previously selected files. If submission fails, you may need to select them again.');
+        } finally {
+            form.noValidate = originalNoValidate;
+            submitButton.disabled = false;
+        }
+    })();
+})();
+</script>
 <?php $__env->stopSection(); ?>
 
 <?php echo $__env->make('layouts.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\xampp\htdocs\laravel-app\resources\views/loan/apply.blade.php ENDPATH**/ ?>

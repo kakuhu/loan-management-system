@@ -56,7 +56,7 @@ class LoanWorkflowTest extends TestCase
             'reg_date' => now()->toDateString(),
         ]);
 
-        $response = $this->get('/admin/recent-applicants');
+        $response = $this->withSession(['admin_id' => 1])->get('/admin/recent-applicants');
 
         $response->assertStatus(200)
             ->assertSee('View file')
@@ -86,7 +86,7 @@ class LoanWorkflowTest extends TestCase
             'reg_date' => now()->toDateString(),
         ]);
 
-        $response = $this->get('/admin/recent-applicants');
+        $response = $this->withSession(['admin_id' => 1])->get('/admin/recent-applicants');
 
         $response->assertStatus(200)
             ->assertSee('/file/legacy-pay-slip.pdf')
