@@ -86,6 +86,34 @@ class AdminAuthenticationTest extends TestCase
         Mail::assertNothingOutgoing();
     }
 
+    public function test_admin_mfa_email_can_be_configured_without_changing_password(): void
+    {
+        Mail::fake();
+        $admin = Admin::create([
+            'username' => 'admin-needs-email',
+            'password' => Hash::make('secure-password'),
+            'role' => 'admin',
+        ]);
+        $passwordHash = $admin->password;
+
+        $this->artisan('admin:set-mfa-email', [
+            'username' => $admin->username,
+            'email' => 'admin@example.com',
+        ])->assertExitCode(0);
+
+        $admin->refresh();
+        $this->assertSame('admin@example.com', $admin->email);
+        $this->assertSame($passwordHash, $admin->password);
+
+        $this->post(route('admin.login.submit'), [
+            'username' => $admin->username,
+            'password' => 'secure-password',
+        ])->assertRedirect(route('admin.mfa'))
+            ->assertSessionHas('pending_admin_id', $admin->id);
+
+        Mail::assertSent(AdminLoginCodeMail::class, fn (AdminLoginCodeMail $mail) => $mail->hasTo('admin@example.com'));
+    }
+
     public function test_admin_mfa_code_expires_after_ten_minutes(): void
     {
         Mail::fake();

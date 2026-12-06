@@ -57,3 +57,14 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Admin MFA setup
+
+Admin sign-in requires a valid email address on the admin account and a working mail transport. To configure an existing admin account without changing its password, run:
+
+```powershell
+php artisan migrate
+php artisan admin:set-mfa-email admin your-address@example.com
+```
+
+Replace `admin` with the account's username and use an inbox you can access. Configure the `MAIL_*` settings in `.env` for a working mail provider; the MFA code is sent to the configured admin email at each sign-in.

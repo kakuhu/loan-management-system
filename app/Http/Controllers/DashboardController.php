@@ -59,7 +59,7 @@ class DashboardController extends Controller
     public function fieldAgentDashboard()
     {
         if (! session('staff_id') || ! in_array(session('staff_role'), ['loan_officer', 'field_agent'])) {
-            return redirect()->route('field.agent.login');
+            return redirect()->route('loan.officer.login');
         }
 
         $applicants = Applicant::where('created_by', session('staff_id'))

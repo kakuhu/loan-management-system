@@ -41,9 +41,9 @@ Route::middleware(EnsureAdminAuthenticated::class)->group(function () {
 
 Route::get('/field-agent/register', [AuthController::class, 'fieldAgentRegisterForm'])->name('field.agent.register');
 Route::post('/field-agent/register', [AuthController::class, 'fieldAgentRegister'])->name('field.agent.register.submit');
-Route::get('/field-agent/login', [AuthController::class, 'fieldAgentLoginForm'])->name('field.agent.login');
-Route::post('/field-agent/login', [AuthController::class, 'fieldAgentLogin'])->name('field.agent.login.submit');
-Route::middleware(EnsureStaffAuthenticated::class . ':field.agent.login,loan_officer,field_agent')->group(function () {
+Route::match(['get', 'post'], '/field-agent/login', fn () => redirect()->route('loan.officer.login'))
+    ->name('field.agent.login');
+Route::middleware(EnsureStaffAuthenticated::class . ':loan.officer.login,loan_officer,field_agent')->group(function () {
     Route::get('/field-agent/dashboard', [DashboardController::class, 'fieldAgentDashboard'])->name('field.agent.dashboard');
     Route::get('/field-agent/applications/create', [LoanApplicationController::class, 'createStaffApplication'])->name('field.agent.applications.create');
     Route::post('/field-agent/applications', [LoanApplicationController::class, 'storeStaffApplication'])->name('field.agent.applications.store');

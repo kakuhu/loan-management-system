@@ -9,6 +9,10 @@
             <div class="card p-4">
                 <h2 class="mb-4 text-center">Loan Officer Login</h2>
 
+                @if(session('success'))
+                    <div class="alert alert-success">{{ session('success') }}</div>
+                @endif
+
                 @if($errors->any())
                     <div class="alert alert-danger">
                         @foreach($errors->all() as $error)

@@ -146,7 +146,7 @@ class LoanApplicationController extends Controller
     public function createStaffApplication()
     {
         if (! session('staff_id') || ! in_array(session('staff_role'), ['loan_officer', 'field_agent'])) {
-            return redirect()->route('field.agent.login');
+            return redirect()->route('loan.officer.login');
         }
 
         return view('staff.create-application');
@@ -155,7 +155,7 @@ class LoanApplicationController extends Controller
     public function storeStaffApplication(Request $request)
     {
         if (! session('staff_id') || ! in_array(session('staff_role'), ['loan_officer', 'field_agent'])) {
-            return redirect()->route('field.agent.login');
+            return redirect()->route('loan.officer.login');
         }
 
         $validated = $request->validate([

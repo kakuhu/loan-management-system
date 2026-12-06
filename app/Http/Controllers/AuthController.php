@@ -174,62 +174,15 @@ class AuthController extends Controller
             });
         }
 
-        $agent = Admin::create([
+        Admin::create([
             'name' => $validated['name'],
             'username' => $validated['username'],
             'password' => Hash::make($validated['password']),
             'role' => 'field_agent',
         ]);
 
-        $request->session()->regenerate();
-
-        session([
-            'staff_id' => $agent->id,
-            'staff_name' => $agent->username,
-            'staff_role' => $agent->role,
-        ]);
-
-        return redirect()->route('field.agent.dashboard');
-    }
-
-    public function fieldAgentLoginForm()
-    {
-        return view('field-agent.login');
-    }
-
-    public function fieldAgentLogin(Request $request): RedirectResponse
-    {
-        $credentials = $request->validate([
-            'username' => ['required', 'string', 'max:255'],
-            'password' => ['required', 'string'],
-        ]);
-
-        $rateLimitKeys = $this->loginRateLimitKeys($request, $credentials['username']);
-
-        if ($this->hasTooManyLoginAttempts($rateLimitKeys)) {
-            return $this->tooManyLoginAttemptsResponse($request, $rateLimitKeys);
-        }
-
-        $agent = Admin::where('username', $credentials['username'])
-            ->whereIn('role', ['loan_officer', 'field_agent'])
-            ->first();
-
-        if (! $agent || ! Hash::check($credentials['password'], $agent->password)) {
-            $this->recordFailedLoginAttempt($rateLimitKeys);
-
-            return back()->withErrors(['username' => 'Invalid loan officer credentials.'])->withInput();
-        }
-
-        $this->clearLoginAttempts($rateLimitKeys);
-        $request->session()->regenerate();
-
-        session([
-            'staff_id' => $agent->id,
-            'staff_name' => $agent->username,
-            'staff_role' => $agent->role,
-        ]);
-
-        return redirect()->route('field.agent.dashboard');
+        return redirect()->route('loan.officer.login')
+            ->with('success', 'Account created. Please log in.');
     }
 
     public function loanOfficerLoginForm()
@@ -251,7 +204,7 @@ class AuthController extends Controller
         }
 
         $staff = Admin::where('username', $credentials['username'])
-            ->where('role', 'loan_officer')
+            ->whereIn('role', ['loan_officer', 'field_agent'])
             ->first();
 
         if (! $staff || ! Hash::check($credentials['password'], $staff->password)) {
@@ -269,7 +222,9 @@ class AuthController extends Controller
             'staff_role' => $staff->role,
         ]);
 
-        return redirect()->route('loan.officer.dashboard');
+        return redirect()->route(
+            $staff->role === 'field_agent' ? 'field.agent.dashboard' : 'loan.officer.dashboard'
+        );
     }
 
     public function creditOfficerLoginForm()

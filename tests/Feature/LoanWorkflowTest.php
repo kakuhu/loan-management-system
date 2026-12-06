@@ -636,11 +636,22 @@ class LoanWorkflowTest extends TestCase
             'password_confirmation' => 'secret123',
         ]);
 
-        $registerResponse->assertRedirect('/field-agent/dashboard');
+        $registerResponse->assertRedirect(route('loan.officer.login'))
+            ->assertSessionMissing('staff_id')
+            ->assertSessionHas('success', 'Account created. Please log in.');
         $this->assertDatabaseHas('admins', [
             'username' => 'fieldagent1',
             'role' => 'field_agent',
         ]);
+
+        $this->get('/field-agent/login')->assertRedirect(route('loan.officer.login'));
+        $this->post('/field-agent/login')->assertRedirect(route('loan.officer.login'));
+        $this->get('/field-agent/dashboard')->assertRedirect(route('loan.officer.login'));
+
+        $this->post(route('loan.officer.login.submit'), [
+            'username' => 'fieldagent1',
+            'password' => 'secret123',
+        ])->assertRedirect(route('field.agent.dashboard'));
 
         $dashboardResponse = $this->withSession(['admin_id' => 1, 'admin_name' => 'adminuser'])->get('/admin/dashboard');
 

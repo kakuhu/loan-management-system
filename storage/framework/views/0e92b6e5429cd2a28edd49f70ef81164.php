@@ -9,6 +9,10 @@
             <div class="card p-4">
                 <h2 class="mb-4 text-center">Loan Officer Login</h2>
 
+                <?php if(session('success')): ?>
+                    <div class="alert alert-success"><?php echo e(session('success')); ?></div>
+                <?php endif; ?>
+
                 <?php if($errors->any()): ?>
                     <div class="alert alert-danger">
                         <?php $__currentLoopData = $errors->all(); $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $error): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
