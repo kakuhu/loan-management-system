@@ -8,5 +8,7 @@ return [
     ],
     'emails' => [
         'admin' => env('SEED_ADMIN_EMAIL'),
+        'loan_officer' => env('SEED_LOAN_OFFICER_EMAIL'),
+        'credit_officer' => env('SEED_CREDIT_OFFICER_EMAIL'),
     ],
 ];

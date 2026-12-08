@@ -44,19 +44,19 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">NRC</label>
-                                <input type="text" name="nrc" class="form-control form-control-lg rounded-4" maxlength="15" required>
+                                <input id="nrc" type="text" name="nrc" class="form-control form-control-lg rounded-4" maxlength="11" inputmode="numeric" pattern="[0-9]{6}/[0-9]{2}/[0-9]" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Phone Number</label>
-                                <input type="text" name="contacts" class="form-control form-control-lg rounded-4" maxlength="15" required>
+                                <input type="number" name="contacts" class="form-control form-control-lg rounded-4" maxlength="15" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Cell Number</label>
-                                <input type="text" name="cell_number" class="form-control form-control-lg rounded-4" maxlength="15">
+                                <input type="number" name="cell_number" class="form-control form-control-lg rounded-4" maxlength="15">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">GPS coordinates &amp; location</label>
-                                <input type="text" name="gps_coordinates" class="form-control form-control-lg rounded-4" placeholder="e.g. -15.3875, 28.3228" aria-label="GPS coordinates">
+                                <input type="text" id="gps" name="gps_coordinates" class="form-control form-control-lg rounded-4" placeholder="e.g. -15.3875, 28.3228" maxlength="17" inputmode="decimal" aria-label="GPS coordinates">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Location</label>
@@ -110,27 +110,39 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Amount Applied For ZMW</label>
-                                <input type="number" step="0.01" name="loanamount" class="form-control form-control-lg rounded-4" required>
+                                <input type="number" id="loanamount" name="loanamount" class="form-control form-control-lg rounded-4" min="500" max="10000" step="500" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Interest Rate</label>
-                                <input type="number" step="0.01" name="interest_rate" class="form-control form-control-lg rounded-4">
+                                <input type="text" id="interest_rate" class="form-control form-control-lg rounded-4" value="32%" readonly>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Interest Amount</label>
-                                <input type="number" step="0.01" name="interest_amount" class="form-control form-control-lg rounded-4">
+                                <input type="text" id="interest_amount" class="form-control form-control-lg rounded-4" readonly>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Loan Processing Fee</label>
-                                <input type="number" step="0.01" name="loan_processing_fee" class="form-control form-control-lg rounded-4">
+                                <label class="form-label fw-semibold">Processing Fee (2%, deducted from payout)</label>
+                                <input type="text" id="loan_processing_fee" class="form-control form-control-lg rounded-4" readonly>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Total Amount Repayable</label>
-                                <input type="number" step="0.01" name="total_amount_repayable" class="form-control form-control-lg rounded-4">
+                                <input type="text" id="total_amount_repayable" class="form-control form-control-lg rounded-4" readonly>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Amount to Disburse</label>
+                                <input type="text" id="amount_to_disburse" class="form-control form-control-lg rounded-4" readonly>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Loan Tenure (Duration)</label>
-                                <input type="number" name="loanduration" class="form-control form-control-lg rounded-4" min="1" required>
+                                <input type="text" class="form-control form-control-lg rounded-4" value="5 weeks" readonly>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Weekly Repayment (5 weeks)</label>
+                                <input type="text" id="weekly_repayment" class="form-control form-control-lg rounded-4" readonly>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Daily Repayment (guide rounded)</label>
+                                <input type="text" id="daily_repayment" class="form-control form-control-lg rounded-4" readonly>
                             </div>
                         </div>
                     </div>
@@ -161,4 +173,109 @@
         </div>
     </div>
 </div>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const loanAmountInput = document.getElementById('loanamount');
+    const calculatedFields = {
+        interest_amount: document.getElementById('interest_amount'),
+        loan_processing_fee: document.getElementById('loan_processing_fee'),
+        total_amount_repayable: document.getElementById('total_amount_repayable'),
+        amount_to_disburse: document.getElementById('amount_to_disburse'),
+        weekly_repayment: document.getElementById('weekly_repayment'),
+        daily_repayment: document.getElementById('daily_repayment'),
+    };
+
+    function formatAmount(amount) {
+        return 'ZMW ' + amount.toFixed(2);
+    }
+
+    function updateLoanCalculations() {
+        const amount = Number(loanAmountInput.value);
+        if (!amount || amount < 500 || amount > 10000 || amount % 500 !== 0) {
+            Object.values(calculatedFields).forEach(function (field) {
+                field.value = '';
+            });
+            return;
+        }
+
+        const interest = Math.round(amount * 0.32 * 100) / 100;
+        const fee = Math.round(amount * 0.02 * 100) / 100;
+        const total = amount + interest;
+        calculatedFields.interest_amount.value = formatAmount(interest);
+        calculatedFields.loan_processing_fee.value = formatAmount(fee);
+        calculatedFields.total_amount_repayable.value = formatAmount(total);
+        calculatedFields.amount_to_disburse.value = formatAmount(amount - fee);
+        calculatedFields.weekly_repayment.value = formatAmount(total / 5);
+        calculatedFields.daily_repayment.value = 'ZMW ' + Math.round(total / 35);
+    }
+
+    loanAmountInput.addEventListener('input', updateLoanCalculations);
+    updateLoanCalculations();
+
+    const nrcInput = document.getElementById('nrc');
+
+    if (!nrcInput) return;
+
+    function formatNRC(value) {
+
+        let digits = value.replace(/[^0-9]/g, '').substring(0, 9);
+
+        if (digits.length > 8) {
+            return digits.substring(0, 6) + '/' +
+                   digits.substring(6, 8) + '/' +
+                   digits.substring(8, 9);
+        }
+
+        if (digits.length > 6) {
+            return digits.substring(0, 6) + '/' +
+                   digits.substring(6);
+        }
+
+        return digits;
+    }
+
+    // Block letters and special characters when typing
+    nrcInput.addEventListener('keypress', function (e) {
+        if (!/[0-9]/.test(e.key)) {
+            e.preventDefault();
+        }
+    });
+
+    // Sanitize pasted text and all other input
+    nrcInput.addEventListener('input', function () {
+        this.value = formatNRC(this.value);
+    });
+
+    // Format existing values
+    nrcInput.value = formatNRC(nrcInput.value);
+
+});
+</script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const gpsInput = document.getElementById('gps');
+
+    if (!gpsInput) return;
+
+    gpsInput.addEventListener('input', function () {
+
+        let value = this.value.replace(/[^0-9.,\- ]/g, '');
+
+        // Keep only the first comma
+        const parts = value.split(',');
+
+        if (parts.length > 2) {
+            value = parts[0] + ',' + parts.slice(1).join('');
+        }
+
+        this.value = value.substring(0, 24);
+    });
+
+});
+</script>
 @endsection

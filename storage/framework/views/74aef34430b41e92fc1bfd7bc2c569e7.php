@@ -9,6 +9,10 @@
             <div class="card p-4">
                 <h2 class="mb-4 text-center">Credit Officer Login</h2>
 
+                <?php if(session('status')): ?>
+                    <div class="alert alert-success"><?php echo e(session('status')); ?></div>
+                <?php endif; ?>
+
                 <?php if($errors->any()): ?>
                     <div class="alert alert-danger">
                         <?php $__currentLoopData = $errors->all(); $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $error): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
@@ -29,6 +33,7 @@
                     </div>
                     <button type="submit" class="btn btn-primary w-100">Login</button>
                 </form>
+                <a class="text-center mt-3" href="<?php echo e(route('password.request')); ?>">Forgot your password?</a>
             </div>
         </div>
     </div>

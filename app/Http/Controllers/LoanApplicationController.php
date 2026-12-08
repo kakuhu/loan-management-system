@@ -4,8 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Applicant;
 use App\Models\LoanFormDocument;
+use App\Services\AuditLogger;
+use App\Services\EncryptedDocumentStorage;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class LoanApplicationController extends Controller
 {
@@ -15,17 +16,7 @@ class LoanApplicationController extends Controller
             return null;
         }
 
-        $upload = $request->file($fieldName);
-        $directory = public_path('file');
-
-        if (! is_dir($directory)) {
-            mkdir($directory, 0777, true);
-        }
-
-        $filename = time() . '_' . uniqid() . '_' . preg_replace('/[^A-Za-z0-9_.-]/', '_', $upload->getClientOriginalName());
-        $upload->move($directory, $filename);
-
-        return 'file/' . $filename;
+        return app(EncryptedDocumentStorage::class)->store($request->file($fieldName));
     }
 
     public function create()
@@ -75,21 +66,10 @@ class LoanApplicationController extends Controller
 
         $documentPaths = [];
         foreach (['nrc_document', 'collateral_document', 'recent_payslip', 'proof_of_address', 'bank_statement'] as $field) {
-            $documentPaths[$field] = $request->file($field)->store('applicant-documents', 'local');
-
-            if (! $documentPaths[$field]) {
-                throw new \RuntimeException("The {$field} file could not be saved.");
-            }
+            $documentPaths[$field] = $this->storeUploadedDocument($request, $field);
         }
 
-        $signedFormPath = null;
-        if ($request->hasFile('signed_form')) {
-            $signedFormPath = $request->file('signed_form')->store('applicant-documents', 'local');
-
-            if (! $signedFormPath) {
-                throw new \RuntimeException('The completed collateral form could not be saved.');
-            }
-        }
+        $signedFormPath = $this->storeUploadedDocument($request, 'signed_form');
 
         $publicDetails = $request->only([
             'first_name',
@@ -115,7 +95,7 @@ class LoanApplicationController extends Controller
         $interestAmount = round($loanAmount * 0.30, 2);
         $processingFee = 100;
 
-        Applicant::create([
+        $applicant = Applicant::create([
             'name' => trim($validated['first_name'] . ' ' . $validated['last_name']),
             'email' => $validated['email'],
             'nrc' => $validated['nrc'],
@@ -138,6 +118,10 @@ class LoanApplicationController extends Controller
             'declaration_accepted_at' => now(),
             'source' => 'web',
             'reg_date' => now()->toDateString(),
+        ]);
+
+        app(AuditLogger::class)->record('application_submitted', 'applicant', $applicant->id, [
+            'source' => 'web',
         ]);
 
         return redirect()->route('landing')->with('success', 'Loan application submitted successfully.');
@@ -174,12 +158,7 @@ class LoanApplicationController extends Controller
             'stock_of_item_sold' => ['nullable', 'string', 'max:255'],
             'average_daily_sales' => ['nullable', 'numeric', 'min:0'],
             'business_address' => ['nullable', 'string', 'max:255'],
-            'loanamount' => ['required', 'numeric', 'min:0'],
-            'interest_rate' => ['nullable', 'numeric', 'min:0'],
-            'interest_amount' => ['nullable', 'numeric', 'min:0'],
-            'loan_processing_fee' => ['nullable', 'numeric', 'min:0'],
-            'total_amount_repayable' => ['nullable', 'numeric', 'min:0'],
-            'loanduration' => ['required', 'numeric', 'min:1'],
+            'loanamount' => ['required', 'numeric', 'min:500', 'max:10000', 'multiple_of:500'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
             'attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
             'signed_form' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
@@ -203,8 +182,11 @@ class LoanApplicationController extends Controller
         }
 
         $source = $validated['source'] ?? (session('staff_role') === 'field_agent' ? 'field_agent' : 'loan_officer');
+        $loanAmount = (float) $validated['loanamount'];
+        $interestAmount = round($loanAmount * 0.32, 2);
+        $processingFee = round($loanAmount * 0.02, 2);
 
-        Applicant::create([
+        $applicant = Applicant::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'date_of_birth' => $validated['date_of_birth'] ?? null,
@@ -221,11 +203,11 @@ class LoanApplicationController extends Controller
             'average_daily_sales' => $validated['average_daily_sales'] ?? null,
             'business_address' => $validated['business_address'] ?? null,
             'loan_amount' => $validated['loanamount'],
-            'interest_rate' => $validated['interest_rate'] ?? null,
-            'interest_amount' => $validated['interest_amount'] ?? null,
-            'loan_processing_fee' => $validated['loan_processing_fee'] ?? null,
-            'total_amount_repayable' => $validated['total_amount_repayable'] ?? null,
-            'loan_duration' => $validated['loanduration'],
+            'interest_rate' => 32,
+            'interest_amount' => $interestAmount,
+            'loan_processing_fee' => $processingFee,
+            'total_amount_repayable' => round($loanAmount + $interestAmount, 2),
+            'loan_duration' => 5,
             'loan_status' => 'PENDING_REVIEW',
             'image' => $imagePath,
             'attachment' => $attachmentPath,
@@ -233,6 +215,10 @@ class LoanApplicationController extends Controller
             'source' => $source,
             'created_by' => session('staff_id'),
             'reg_date' => now()->toDateString(),
+        ]);
+
+        app(AuditLogger::class)->record('application_created', 'applicant', $applicant->id, [
+            'source' => $source,
         ]);
 
         return redirect()->route(session('staff_role') === 'field_agent' ? 'field.agent.dashboard' : 'loan.officer.dashboard')

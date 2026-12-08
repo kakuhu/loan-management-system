@@ -2,12 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Mail\AdminLoginCodeMail;
 use App\Models\Admin;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class AdminAuthenticationTest extends TestCase
@@ -17,6 +16,7 @@ class AdminAuthenticationTest extends TestCase
     public function test_admin_data_routes_redirect_guests_to_admin_login(): void
     {
         $this->get(route('admin.login'))->assertOk();
+        $this->get(route('admin.password.request'))->assertOk();
 
         foreach ([
             route('admin.dashboard'),
@@ -31,152 +31,127 @@ class AdminAuthenticationTest extends TestCase
             ->assertRedirect(route('admin.login'));
     }
 
-    public function test_admin_sign_in_requires_a_valid_email_code(): void
+    public function test_admin_sign_in_succeeds_without_email_or_mfa(): void
     {
-        Mail::fake();
         $admin = Admin::create([
             'username' => 'secure-admin',
-            'email' => 'admin@example.com',
-            'password' => Hash::make('secure-password'),
+            'password' => 'secure-password',
             'role' => 'admin',
         ]);
 
         $this->post(route('admin.login.submit'), [
             'username' => $admin->username,
             'password' => 'secure-password',
-        ])->assertRedirect(route('admin.mfa'))
-            ->assertSessionHas('pending_admin_id', $admin->id)
-            ->assertSessionMissing('admin_id');
-
-        $code = null;
-        Mail::assertSent(AdminLoginCodeMail::class, function (AdminLoginCodeMail $mail) use ($admin, &$code) {
-            $code = $mail->code;
-
-            return $mail->hasTo($admin->email);
-        });
-
-        $wrongCode = $code === '000000' ? '000001' : '000000';
-        $this->post(route('admin.mfa.verify'), ['code' => $wrongCode])
-            ->assertRedirect(route('admin.mfa'))
-            ->assertSessionMissing('admin_id');
-
-        $this->post(route('admin.mfa.verify'), ['code' => $code])
-            ->assertRedirect(route('admin.dashboard'))
+        ])->assertRedirect(route('admin.dashboard'))
             ->assertSessionHas('admin_id', $admin->id)
             ->assertSessionMissing('pending_admin_id');
-    }
 
-    public function test_admin_sign_in_fails_closed_when_email_is_not_configured(): void
-    {
-        Mail::fake();
-        $admin = Admin::create([
-            'username' => 'admin-without-email',
-            'password' => Hash::make('secure-password'),
-            'role' => 'admin',
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_id' => $admin->id,
+            'action' => 'user_signed_in',
+            'subject_type' => 'admin',
+            'subject_id' => $admin->id,
         ]);
 
-        $this->post(route('admin.login.submit'), [
-            'username' => $admin->username,
-            'password' => 'secure-password',
-        ])->assertRedirect(route('admin.login'))
-            ->assertSessionHasErrors('username')
-            ->assertSessionMissing('admin_id')
-            ->assertSessionMissing('pending_admin_id');
-
-        Mail::assertNothingOutgoing();
+        $this->get('/admin/mfa')->assertNotFound();
     }
 
-    public function test_admin_mfa_email_can_be_configured_without_changing_password(): void
+    public function test_passwords_are_hashed_for_every_account_role(): void
     {
-        Mail::fake();
-        $admin = Admin::create([
-            'username' => 'admin-needs-email',
-            'password' => Hash::make('secure-password'),
-            'role' => 'admin',
-        ]);
-        $passwordHash = $admin->password;
+        foreach (['admin', 'credit_officer', 'loan_officer', 'field_agent'] as $role) {
+            $account = Admin::create([
+                'username' => 'hashed-'.$role,
+                'password' => 'plain-text-password',
+                'role' => $role,
+            ]);
 
-        $this->artisan('admin:set-mfa-email', [
-            'username' => $admin->username,
-            'email' => 'admin@example.com',
-        ])->assertExitCode(0);
-
-        $admin->refresh();
-        $this->assertSame('admin@example.com', $admin->email);
-        $this->assertSame($passwordHash, $admin->password);
-
-        $this->post(route('admin.login.submit'), [
-            'username' => $admin->username,
-            'password' => 'secure-password',
-        ])->assertRedirect(route('admin.mfa'))
-            ->assertSessionHas('pending_admin_id', $admin->id);
-
-        Mail::assertSent(AdminLoginCodeMail::class, fn (AdminLoginCodeMail $mail) => $mail->hasTo('admin@example.com'));
+            $this->assertNotSame('plain-text-password', $account->password);
+            $this->assertTrue(Hash::check('plain-text-password', $account->password));
+        }
     }
 
-    public function test_admin_mfa_code_expires_after_ten_minutes(): void
+    public function test_field_agents_cannot_register_themselves(): void
     {
-        Mail::fake();
-        $admin = Admin::create([
-            'username' => 'expired-code-admin',
-            'email' => 'expired@example.com',
-            'password' => Hash::make('secure-password'),
-            'role' => 'admin',
-        ]);
-
-        $this->post(route('admin.login.submit'), [
-            'username' => $admin->username,
-            'password' => 'secure-password',
-        ])->assertRedirect(route('admin.mfa'));
-
-        $code = null;
-        Mail::assertSent(AdminLoginCodeMail::class, function (AdminLoginCodeMail $mail) use (&$code) {
-            $code = $mail->code;
-
-            return true;
-        });
-
-        $this->travel(11)->minutes();
-        $this->post(route('admin.mfa.verify'), ['code' => $code])
-            ->assertRedirect(route('admin.login'))
-            ->assertSessionMissing('pending_admin_id')
-            ->assertSessionMissing('admin_id');
+        $this->get('/field-agent/register')->assertNotFound();
+        $this->post('/field-agent/register')->assertStatus(405);
     }
 
-    public function test_admin_mfa_locks_after_repeated_invalid_codes(): void
+    public function test_every_login_role_can_reset_its_password_with_an_email_token(): void
     {
-        Mail::fake();
-        $admin = Admin::create([
-            'username' => 'mfa-lock-admin',
-            'email' => 'mfa-lock@example.com',
-            'password' => Hash::make('secure-password'),
-            'role' => 'admin',
-        ]);
-        $attemptKey = 'auth-login:mfa:' . $admin->id;
-        RateLimiter::clear($attemptKey);
+        Notification::fake();
+        $loginRoutes = [
+            'admin' => 'admin.login',
+            'credit_officer' => 'credit.officer.login',
+            'loan_officer' => 'loan.officer.login',
+            'field_agent' => 'loan.officer.login',
+        ];
 
-        $this->post(route('admin.login.submit'), [
-            'username' => $admin->username,
-            'password' => 'secure-password',
-        ])->assertRedirect(route('admin.mfa'));
+        foreach ($loginRoutes as $role => $loginRoute) {
+            $account = Admin::create([
+                'username' => 'reset-'.$role,
+                'email' => 'reset-'.$role.'@example.com',
+                'password' => 'old-password',
+                'role' => $role,
+            ]);
 
-        $validCode = null;
-        Mail::assertSent(AdminLoginCodeMail::class, function (AdminLoginCodeMail $mail) use (&$validCode) {
-            $validCode = $mail->code;
+            $this->post(route('password.email'), [
+                'email' => $account->email,
+            ])->assertSessionHas('status');
 
-            return true;
-        });
-        $wrongCode = $validCode === '000000' ? '000001' : '000000';
+            $token = null;
+            Notification::assertSentTo(
+                $account,
+                ResetPassword::class,
+                function (ResetPassword $notification) use (&$token): bool {
+                    $token = $notification->token;
 
-        for ($attempt = 0; $attempt < 4; $attempt++) {
-            $this->post(route('admin.mfa.verify'), ['code' => $wrongCode])
-                ->assertRedirect(route('admin.mfa'));
+                    return true;
+                }
+            );
+
+            $this->get(route('password.reset', [
+                'token' => $token,
+                'email' => $account->email,
+            ]))->assertOk();
+
+            $this->post(route('password.update'), [
+                'token' => $token,
+                'email' => $account->email,
+                'password' => 'new-secure-password',
+                'password_confirmation' => 'new-secure-password',
+            ])->assertRedirect(route($loginRoute))
+                ->assertSessionHas('status');
+
+            $account->refresh();
+            $this->assertTrue(Hash::check('new-secure-password', $account->password));
+            $this->assertFalse(Hash::check('old-password', $account->password));
+            $this->assertDatabaseHas('audit_logs', [
+                'action' => 'user_password_reset',
+                'subject_type' => 'admin',
+                'subject_id' => $account->id,
+            ]);
+        }
+    }
+
+    public function test_login_pages_link_to_shared_password_recovery(): void
+    {
+        foreach (['admin.login', 'loan.officer.login', 'credit.officer.login'] as $loginRoute) {
+            $this->get(route($loginRoute))
+                ->assertOk()
+                ->assertSee(route('password.request'));
         }
 
-        $this->post(route('admin.mfa.verify'), ['code' => $wrongCode])
-            ->assertTooManyRequests()
-            ->assertSessionMissing('pending_admin_id');
+        $this->get(route('password.request'))->assertOk();
+    }
 
-        RateLimiter::clear($attemptKey);
+    public function test_password_reset_does_not_send_email_for_unknown_accounts(): void
+    {
+        Notification::fake();
+
+        $this->post(route('password.email'), [
+            'email' => 'missing@example.com',
+        ])->assertSessionHas('status');
+
+        Notification::assertNothingSent();
     }
 }

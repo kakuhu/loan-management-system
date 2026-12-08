@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Admin;
 use App\Models\Applicant;
 use App\Models\LoanFormDocument;
-use Illuminate\Support\Str;
+use App\Services\ApplicantAccess;
+use App\Services\AuditLogger;
+use App\Services\EncryptedDocumentStorage;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class ApplicantDocumentController extends Controller
 {
@@ -25,25 +27,9 @@ class ApplicantDocumentController extends Controller
         return Storage::disk($disk)->download($document->path, $document->original_name);
     }
 
-    public function downloadApplicantDocument(Applicant $applicant, string $document)
+    public function downloadApplicantDocument(Applicant $applicant, string $document, ApplicantAccess $access)
     {
-        $adminId = session('admin_id');
-        $staffId = session('staff_id');
-        $staffRole = session('staff_role');
-        $isAdmin = $adminId && Admin::query()
-            ->whereKey($adminId)
-            ->where('role', 'admin')
-            ->exists();
-        $isStaff = $staffId && in_array($staffRole, ['loan_officer', 'field_agent', 'credit_officer'])
-            && Admin::query()
-                ->whereKey($staffId)
-                ->where('role', $staffRole)
-                ->exists();
-
-        abort_unless(
-            $isAdmin || $isStaff,
-            403
-        );
+        abort_unless($access->canView($applicant), 403);
 
         $allowedDocuments = [
             'nrc_document',
@@ -52,6 +38,8 @@ class ApplicantDocumentController extends Controller
             'proof_of_address',
             'bank_statement',
             'signed_form',
+            'attachment',
+            'image',
         ];
 
         abort_unless(in_array($document, $allowedDocuments, true), 404);
@@ -60,17 +48,30 @@ class ApplicantDocumentController extends Controller
 
         abort_unless($path, 404);
 
+        app(AuditLogger::class)->record('applicant_document_download_requested', 'applicant', $applicant->id, [
+            'document_type' => $document,
+        ]);
+
+        if (Str::startsWith($path, EncryptedDocumentStorage::PATH_PREFIX)) {
+            return app(EncryptedDocumentStorage::class)->download($path, $document);
+        }
+
         if (Storage::disk('local')->exists($path)) {
             return Storage::disk('local')->download($path);
         }
 
-        abort_unless(
-            Str::startsWith($path, 'file/')
-                && basename($path) === substr($path, strlen('file/'))
-                && file_exists(public_path($path)),
-            404
-        );
+        if (Str::startsWith($path, 'file/')) {
+            abort_unless(
+                basename($path) === substr($path, strlen('file/'))
+                    && file_exists(public_path($path)),
+                404
+            );
 
-        return response()->download(public_path($path));
+            return response()->download(public_path($path));
+        }
+
+        abort_unless(Storage::disk('public')->exists($path), 404);
+
+        return Storage::disk('public')->download($path);
     }
 }

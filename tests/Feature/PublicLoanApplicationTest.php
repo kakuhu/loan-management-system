@@ -87,11 +87,15 @@ class PublicLoanApplicationTest extends TestCase
     public function test_public_application_saves_details_and_private_supporting_documents(): void
     {
         Storage::fake('local');
+        config(['documents.encryption_key' => 'base64:'.base64_encode(str_repeat('x', 32))]);
         Storage::disk('local')->put('loan-form-documents/collateral-form.pdf', 'form contents');
         LoanFormDocument::create([
             'path' => 'loan-form-documents/collateral-form.pdf',
             'original_name' => 'collateral-form.pdf',
         ]);
+
+        $nrcUpload = UploadedFile::fake()->create('nrc.pdf', 100, 'application/pdf');
+        $nrcContents = $nrcUpload->get();
 
         $response = $this->post(route('loan.store'), [
             'first_name' => 'Jane',
@@ -113,7 +117,7 @@ class PublicLoanApplicationTest extends TestCase
             'monthly_net_salary' => '10000',
             'loanamount' => '5000',
             'collateral_description' => 'Laptop, current value K8,000',
-            'nrc_document' => UploadedFile::fake()->create('nrc.pdf', 100, 'application/pdf'),
+            'nrc_document' => $nrcUpload,
             'collateral_document' => UploadedFile::fake()->create('collateral.pdf', 100, 'application/pdf'),
             'recent_payslip' => UploadedFile::fake()->create('payslip.pdf', 100, 'application/pdf'),
             'proof_of_address' => UploadedFile::fake()->create('address.pdf', 100, 'application/pdf'),
@@ -136,10 +140,18 @@ class PublicLoanApplicationTest extends TestCase
         $this->assertSame(100.0, (float) $applicant->loan_processing_fee);
         $this->assertSame('Lusaka', $applicant->public_application_details['city']);
         $this->assertTrue($applicant->public_application_details['declaration_accepted']);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_role' => 'public',
+            'action' => 'application_submitted',
+            'subject_type' => 'applicant',
+            'subject_id' => $applicant->id,
+        ]);
 
         foreach (['nrc_document', 'collateral_document', 'recent_payslip', 'proof_of_address', 'bank_statement', 'signed_form'] as $field) {
+            $this->assertStringStartsWith('applicant-documents-encrypted/', $applicant->{$field});
             Storage::disk('local')->assertExists($applicant->{$field});
         }
+        $this->assertNotSame($nrcContents, Storage::disk('local')->get($applicant->nrc_document));
 
         $this->get(route('applicant.document.download', [$applicant, 'nrc_document']))
             ->assertForbidden();
@@ -156,6 +168,7 @@ class PublicLoanApplicationTest extends TestCase
         ])
             ->get(route('applicant.document.download', [$applicant, 'nrc_document']))
             ->assertOk()
-            ->assertDownload();
+            ->assertDownload('nrc_document.pdf')
+            ->assertStreamedContent($nrcContents);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Mail\LoanApprovedMail;
 use App\Models\Applicant;
+use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -23,6 +24,8 @@ class LoanWorkflowController extends Controller
             'source' => $applicant->source ?? 'loan_officer',
         ]);
 
+        app(AuditLogger::class)->record('application_submitted_for_credit_review', 'applicant', $applicant->id);
+
         return redirect()->route('loan.officer.dashboard')->with('success', 'Application submitted to the credit officer for review.');
     }
 
@@ -41,6 +44,10 @@ class LoanWorkflowController extends Controller
             'loan_status' => 'RECOMMENDED',
             'credit_recommendation' => $validated['decision'] === 'RECOMMEND' ? 'RECOMMEND' : 'REJECT',
             'review_notes' => $validated['review_notes'] ?? null,
+        ]);
+
+        app(AuditLogger::class)->record('credit_recommendation_recorded', 'applicant', $applicant->id, [
+            'decision' => $validated['decision'],
         ]);
 
         return redirect()->route('credit.officer.dashboard')->with('success', 'Recommendation submitted to the admin for final approval.');
@@ -69,6 +76,10 @@ class LoanWorkflowController extends Controller
             'admin_decision_at' => now(),
         ]);
 
+        app(AuditLogger::class)->record('admin_final_decision_recorded', 'applicant', $applicant->id, [
+            'decision' => $validated['decision'],
+        ]);
+
         if ($validated['decision'] === 'APPROVED' && filled($applicant->email)) {
             Mail::to($applicant->email)->send(new LoanApprovedMail($applicant));
         }
@@ -90,6 +101,8 @@ class LoanWorkflowController extends Controller
             'loan_status' => 'FULLY_REPAID',
             'review_notes' => $validated['review_notes'] ?? 'Customer has fully repaid the loan balance.',
         ]);
+
+        app(AuditLogger::class)->record('loan_marked_fully_repaid', 'applicant', $applicant->id);
 
         return redirect()->route('credit.officer.dashboard')->with('success', 'Loan marked as fully repaid.');
     }

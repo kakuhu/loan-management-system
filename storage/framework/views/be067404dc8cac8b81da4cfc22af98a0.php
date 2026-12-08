@@ -6,36 +6,17 @@
         'proof_of_address' => 'Proof of address',
         'bank_statement' => 'Bank statement',
         'signed_form' => 'Completed collateral form',
+        'attachment' => 'Collateral document',
+        'image' => 'Profile picture',
     ];
 ?>
 
 <?php $__currentLoopData = $applicationDocuments; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $field => $label): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-    <?php if($applicant->{$field} && ($field !== 'signed_form' || \Illuminate\Support\Str::startsWith($applicant->signed_form, 'applicant-documents/'))): ?>
+    <?php if($applicant->{$field}): ?>
         <div class="mt-2">
             <a href="<?php echo e(route('applicant.document.download', [$applicant, $field])); ?>" class="btn btn-sm btn-outline-primary"><?php echo e($label); ?></a>
         </div>
     <?php endif; ?>
-<?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
-
-<?php
-    $legacyFiles = array_filter([
-        $applicant->attachment ?? null,
-        $applicant->image ?? null,
-        $applicant->signed_form && !\Illuminate\Support\Str::startsWith($applicant->signed_form, 'applicant-documents/')
-            ? $applicant->signed_form
-            : null,
-    ]);
-?>
-<?php $__currentLoopData = $legacyFiles; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $file): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-    <?php
-        $documentPath = ltrim($file, '/');
-        $documentUrl = file_exists(public_path($documentPath))
-            ? asset($documentPath)
-            : \Illuminate\Support\Facades\Storage::disk('public')->url($file);
-    ?>
-    <div class="mt-2">
-        <a href="<?php echo e($documentUrl); ?>" target="_blank" class="btn btn-sm btn-outline-primary">View file</a>
-    </div>
 <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
 
 <?php if(!$applicant->attachment && !$applicant->image && !$applicant->nrc_document && !$applicant->collateral_document && !$applicant->recent_payslip && !$applicant->proof_of_address && !$applicant->bank_statement && !$applicant->signed_form): ?>

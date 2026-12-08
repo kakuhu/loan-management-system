@@ -46,7 +46,9 @@
             <div class="card p-3 h-100 text-center">
                 <a href="{{ route('admin.applicants') }}" class="btn btn-primary w-100 mb-2">Recent Applicants</a>
                 <a href="{{ route('admin.approved_loans') }}" class="btn btn-success w-100 mb-2">Approved Loans</a>
-                <a href="{{ route('admin.monthly_report') }}" class="btn btn-warning w-100">Monthly Report</a>
+                <a href="{{ route('admin.monthly_report') }}" class="btn btn-warning w-100 mb-2">Monthly Report</a>
+                <a href="{{ route('admin.users.index') }}" class="btn btn-dark w-100 mb-2">Manage Users</a>
+                <a href="{{ route('admin.audit_logs') }}" class="btn btn-outline-dark w-100">Audit Trail</a>
             </div>
         </div>
     </div>

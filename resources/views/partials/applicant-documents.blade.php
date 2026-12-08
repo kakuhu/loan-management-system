@@ -6,36 +6,17 @@
         'proof_of_address' => 'Proof of address',
         'bank_statement' => 'Bank statement',
         'signed_form' => 'Completed collateral form',
+        'attachment' => 'Collateral document',
+        'image' => 'Profile picture',
     ];
 @endphp
 
 @foreach($applicationDocuments as $field => $label)
-    @if($applicant->{$field} && ($field !== 'signed_form' || \Illuminate\Support\Str::startsWith($applicant->signed_form, 'applicant-documents/')))
+    @if($applicant->{$field})
         <div class="mt-2">
             <a href="{{ route('applicant.document.download', [$applicant, $field]) }}" class="btn btn-sm btn-outline-primary">{{ $label }}</a>
         </div>
     @endif
-@endforeach
-
-@php
-    $legacyFiles = array_filter([
-        $applicant->attachment ?? null,
-        $applicant->image ?? null,
-        $applicant->signed_form && !\Illuminate\Support\Str::startsWith($applicant->signed_form, 'applicant-documents/')
-            ? $applicant->signed_form
-            : null,
-    ]);
-@endphp
-@foreach($legacyFiles as $file)
-    @php
-        $documentPath = ltrim($file, '/');
-        $documentUrl = file_exists(public_path($documentPath))
-            ? asset($documentPath)
-            : \Illuminate\Support\Facades\Storage::disk('public')->url($file);
-    @endphp
-    <div class="mt-2">
-        <a href="{{ $documentUrl }}" target="_blank" class="btn btn-sm btn-outline-primary">View file</a>
-    </div>
 @endforeach
 
 @if(!$applicant->attachment && !$applicant->image && !$applicant->nrc_document && !$applicant->collateral_document && !$applicant->recent_payslip && !$applicant->proof_of_address && !$applicant->bank_statement && !$applicant->signed_form)

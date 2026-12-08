@@ -11,21 +11,21 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Artisan::command('admin:set-mfa-email {username} {email}', function (string $username, string $email) {
-    $admin = Admin::query()
+$setAccountEmail = function (string $username, string $email) {
+    $account = Admin::query()
         ->where('username', $username)
-        ->where('role', 'admin')
+        ->whereIn('role', ['admin', 'credit_officer', 'loan_officer', 'field_agent'])
         ->first();
 
-    if (! $admin) {
-        $this->error("Admin account '{$username}' was not found.");
+    if (! $account) {
+        $this->error("Account '{$username}' was not found.");
 
         return Command::FAILURE;
     }
 
     $validator = Validator::make(
         ['email' => $email],
-        ['email' => ['required', 'email', 'max:255', Rule::unique('admins', 'email')->ignore($admin->getKey())]]
+        ['email' => ['required', 'email', 'max:255', Rule::unique('admins', 'email')->ignore($account->getKey())]]
     );
 
     if ($validator->fails()) {
@@ -34,10 +34,19 @@ Artisan::command('admin:set-mfa-email {username} {email}', function (string $use
         return Command::FAILURE;
     }
 
-    $admin->email = $email;
-    $admin->save();
+    $account->email = $email;
+    $account->save();
 
-    $this->info("MFA email configured for admin account '{$username}'.");
+    $this->info("Password recovery email configured for account '{$username}'.");
 
     return Command::SUCCESS;
-})->purpose('Set the email address used for admin multi-factor login');
+};
+
+Artisan::command('account:set-email {username} {email}', $setAccountEmail)
+    ->purpose('Set the email address used for password recovery');
+
+Artisan::command('admin:set-email {username} {email}', $setAccountEmail)
+    ->purpose('Legacy alias for account:set-email');
+
+Artisan::command('admin:set-mfa-email {username} {email}', $setAccountEmail)
+    ->purpose('Legacy alias for account:set-email');

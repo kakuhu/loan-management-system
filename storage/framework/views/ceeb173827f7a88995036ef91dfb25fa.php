@@ -374,25 +374,44 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+
     const nrcInput = document.getElementById('nrc');
 
     if (!nrcInput) return;
 
-    nrcInput.addEventListener('input', function (e) {
-        let value = e.target.value.replace(/\D/g, '');
+    function formatNRC(value) {
 
-        value = value.substring(0, 9);
+        let digits = value.replace(/[^0-9]/g, '').substring(0, 9);
 
-        if (value.length > 6) {
-            value = value.substring(0, 6) + '/' + value.substring(6);
+        if (digits.length > 8) {
+            return digits.substring(0, 6) + '/' +
+                   digits.substring(6, 8) + '/' +
+                   digits.substring(8, 9);
         }
 
-        if (value.length > 9) {
-            value = value.substring(0, 9) + '/' + value.substring(9);
+        if (digits.length > 6) {
+            return digits.substring(0, 6) + '/' +
+                   digits.substring(6);
         }
 
-        e.target.value = value;
+        return digits;
+    }
+
+    // Block letters and special characters when typing
+    nrcInput.addEventListener('keypress', function (e) {
+        if (!/[0-9]/.test(e.key)) {
+            e.preventDefault();
+        }
     });
+
+    // Sanitize pasted text and all other input
+    nrcInput.addEventListener('input', function () {
+        this.value = formatNRC(this.value);
+    });
+
+    // Format existing values
+    nrcInput.value = formatNRC(nrcInput.value);
+
 });
 </script>
 <?php $__env->stopSection(); ?>

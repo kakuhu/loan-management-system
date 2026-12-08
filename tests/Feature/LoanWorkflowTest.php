@@ -6,6 +6,7 @@ use App\Mail\LoanApprovedMail;
 use App\Models\Admin;
 use App\Models\Applicant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
@@ -117,8 +118,14 @@ class LoanWorkflowTest extends TestCase
             'password' => Hash::make('password123'),
             'role' => 'loan_officer',
         ]);
+        $admin = Admin::create([
+            'username' => 'stale-admin-session',
+            'password' => Hash::make('password123'),
+            'role' => 'admin',
+        ]);
 
         $response = $this->withSession([
+            'admin_id' => $admin->id,
             'staff_id' => $loanOfficer->id,
             'staff_role' => 'loan_officer',
         ])->post(route('loan.officer.applications.store'), [
@@ -132,10 +139,94 @@ class LoanWorkflowTest extends TestCase
         ]);
 
         $response->assertRedirect(route('loan.officer.dashboard'));
-        $this->assertSame(
-            '10 bags of maize',
-            Applicant::query()->where('email', 'jane@example.com')->value('stock_of_item_sold')
-        );
+        $applicant = Applicant::query()->where('email', 'jane@example.com')->firstOrFail();
+        $this->assertSame('10 bags of maize', $applicant->stock_of_item_sold);
+        $this->assertSame(32.0, (float) $applicant->interest_rate);
+        $this->assertSame(1600.0, (float) $applicant->interest_amount);
+        $this->assertSame(100.0, (float) $applicant->loan_processing_fee);
+        $this->assertSame(6600.0, (float) $applicant->total_amount_repayable);
+        $this->assertSame(5, $applicant->loan_duration);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_id' => $loanOfficer->id,
+            'actor_role' => 'loan_officer',
+            'action' => 'application_created',
+            'subject_type' => 'applicant',
+            'subject_id' => $applicant->id,
+        ]);
+    }
+
+    public function test_marketer_loan_terms_are_calculated_server_side_and_amount_must_match_guide(): void
+    {
+        $loanOfficer = Admin::create([
+            'username' => 'guide-terms-officer',
+            'password' => Hash::make('password123'),
+            'role' => 'loan_officer',
+        ]);
+
+        $session = [
+            'staff_id' => $loanOfficer->id,
+            'staff_role' => 'loan_officer',
+        ];
+
+        $this->withSession($session)->post(route('loan.officer.applications.store'), [
+            'name' => 'Guide Client',
+            'email' => 'guide-client@example.com',
+            'nrc' => '123456/78/9',
+            'contacts' => '0977000000',
+            'loanamount' => '5000',
+            'interest_rate' => '1',
+            'interest_amount' => '1',
+            'loan_processing_fee' => '1',
+            'total_amount_repayable' => '1',
+            'loanduration' => '1',
+        ])->assertRedirect(route('loan.officer.dashboard'));
+
+        $applicant = Applicant::query()->where('email', 'guide-client@example.com')->firstOrFail();
+        $this->assertSame(32.0, (float) $applicant->interest_rate);
+        $this->assertSame(1600.0, (float) $applicant->interest_amount);
+        $this->assertSame(100.0, (float) $applicant->loan_processing_fee);
+        $this->assertSame(6600.0, (float) $applicant->total_amount_repayable);
+        $this->assertSame(5, $applicant->loan_duration);
+
+        $this->withSession($session)->from(route('loan.officer.applications.create'))
+            ->post(route('loan.officer.applications.store'), [
+                'name' => 'Invalid Guide Client',
+                'email' => 'invalid-guide-client@example.com',
+                'nrc' => '123456/78/9',
+                'contacts' => '0977000000',
+                'loanamount' => '5200',
+            ])
+            ->assertSessionHasErrors('loanamount');
+
+        $this->assertDatabaseMissing('applicants', [
+            'email' => 'invalid-guide-client@example.com',
+        ]);
+    }
+
+    public function test_admin_can_view_audit_trail_but_other_roles_cannot(): void
+    {
+        $admin = Admin::create([
+            'username' => 'audit-admin',
+            'password' => Hash::make('password123'),
+            'role' => 'admin',
+        ]);
+        $creditOfficer = Admin::create([
+            'username' => 'audit-credit',
+            'password' => Hash::make('password123'),
+            'role' => 'credit_officer',
+        ]);
+
+        $this->withSession(['admin_id' => $admin->id])
+            ->get(route('admin.audit_logs'))
+            ->assertOk()
+            ->assertSee('Audit Trail');
+
+        $this->withSession([
+            'admin_id' => null,
+            'staff_id' => $creditOfficer->id,
+            'staff_role' => 'credit_officer',
+        ])->get(route('admin.audit_logs'))
+            ->assertRedirect(route('admin.login'));
     }
 
     public function test_loan_officer_cannot_submit_another_officers_application(): void
@@ -178,13 +269,14 @@ class LoanWorkflowTest extends TestCase
     public function test_admin_dashboard_lists_uploaded_documents(): void
     {
         Storage::fake('public');
+        Storage::disk('public')->put('applicants/pay-slip.pdf', 'pay slip');
         Admin::create([
             'username' => 'documents-admin',
             'password' => Hash::make('password123'),
             'role' => 'admin',
         ]);
 
-        Applicant::create([
+        $applicant = Applicant::create([
             'name' => 'Jane Doe',
             'email' => 'jane@example.com',
             'nrc' => '123456/78/9',
@@ -202,8 +294,8 @@ class LoanWorkflowTest extends TestCase
         $response = $this->withSession(['admin_id' => 1])->get('/admin/recent-applicants');
 
         $response->assertStatus(200)
-            ->assertSee('View file')
-            ->assertSee('/storage/applicants/pay-slip.pdf')
+            ->assertSee('Collateral document')
+            ->assertSee(route('applicant.document.download', [$applicant, 'attachment']))
             ->assertSee('Recommendation')
             ->assertSee('Client has a stable income and collateral.');
     }
@@ -216,30 +308,87 @@ class LoanWorkflowTest extends TestCase
             'role' => 'admin',
         ]);
 
+        $legacyFileName = 'legacy-pay-slip-' . uniqid() . '.pdf';
         $legacyFileDir = public_path('file');
         if (! is_dir($legacyFileDir)) {
             mkdir($legacyFileDir, 0777, true);
         }
-        file_put_contents($legacyFileDir . DIRECTORY_SEPARATOR . 'legacy-pay-slip.pdf', 'legacy pdf content');
+        $legacyFilePath = $legacyFileDir . DIRECTORY_SEPARATOR . $legacyFileName;
+        file_put_contents($legacyFilePath, 'legacy pdf content');
 
-        Applicant::create([
-            'name' => 'Legacy File Client',
-            'email' => 'legacy@example.com',
-            'nrc' => '987',
-            'contacts' => '0999999999',
-            'loan_amount' => 4500,
-            'loan_duration' => 10,
-            'loan_status' => 'PENDING_REVIEW',
-            'attachment' => 'file/legacy-pay-slip.pdf',
-            'source' => 'web',
-            'reg_date' => now()->toDateString(),
+        try {
+            $applicant = Applicant::create([
+                'name' => 'Legacy File Client',
+                'email' => 'legacy@example.com',
+                'nrc' => '987',
+                'contacts' => '0999999999',
+                'loan_amount' => 4500,
+                'loan_duration' => 10,
+                'loan_status' => 'PENDING_REVIEW',
+                'attachment' => 'file/' . $legacyFileName,
+                'source' => 'web',
+                'reg_date' => now()->toDateString(),
+            ]);
+
+            $response = $this->withSession(['admin_id' => 1])->get('/admin/recent-applicants');
+
+            $response->assertStatus(200)
+                ->assertSee('Collateral document')
+                ->assertSee(route('applicant.document.download', [$applicant, 'attachment']));
+
+            $this->withSession(['admin_id' => 1])
+                ->get(route('applicant.document.download', [$applicant, 'attachment']))
+                ->assertOk()
+                ->assertDownload();
+        } finally {
+            if (file_exists($legacyFilePath)) {
+                unlink($legacyFilePath);
+            }
+        }
+    }
+
+    public function test_staff_application_saves_documents_to_private_storage(): void
+    {
+        Storage::fake('local');
+        config(['documents.encryption_key' => 'base64:'.base64_encode(str_repeat('x', 32))]);
+        $staff = Admin::create([
+            'username' => 'uploading-officer',
+            'password' => Hash::make('password123'),
+            'role' => 'loan_officer',
         ]);
+        $attachmentUpload = UploadedFile::fake()->create('collateral.pdf', 100, 'application/pdf');
+        $attachmentContents = $attachmentUpload->get();
 
-        $response = $this->withSession(['admin_id' => 1])->get('/admin/recent-applicants');
+        $this->withSession([
+            'staff_id' => $staff->id,
+            'staff_role' => 'loan_officer',
+        ])->post(route('loan.officer.applications.store'), [
+            'name' => 'Private Upload Client',
+            'email' => 'private-upload@example.com',
+            'nrc' => '123456/78/9',
+            'contacts' => '0977000000',
+            'loanamount' => '5000',
+            'loanduration' => '12',
+            'attachment' => $attachmentUpload,
+            'signed_form' => UploadedFile::fake()->create('signed-form.pdf', 100, 'application/pdf'),
+        ])->assertRedirect(route('loan.officer.dashboard'));
 
-        $response->assertStatus(200)
-            ->assertSee('/file/legacy-pay-slip.pdf')
-            ->assertSee('View file');
+        $applicant = Applicant::query()->where('email', 'private-upload@example.com')->firstOrFail();
+
+        foreach (['attachment', 'signed_form'] as $field) {
+            $this->assertStringStartsWith('applicant-documents-encrypted/', $applicant->{$field});
+            Storage::disk('local')->assertExists($applicant->{$field});
+            $this->assertFileDoesNotExist(public_path($applicant->{$field}));
+        }
+        $this->assertNotSame($attachmentContents, Storage::disk('local')->get($applicant->attachment));
+
+        $this->withSession([
+            'staff_id' => $staff->id,
+            'staff_role' => 'loan_officer',
+        ])->get(route('applicant.document.download', [$applicant, 'attachment']))
+            ->assertOk()
+            ->assertDownload('attachment.pdf')
+            ->assertStreamedContent($attachmentContents);
     }
 
     public function test_admin_dashboard_recent_applications_only_shows_active_submissions(): void
@@ -480,7 +629,10 @@ class LoanWorkflowTest extends TestCase
             ->assertSee('GPS coordinates & location')
             ->assertSee('Business information')
             ->assertSee('Amount Applied For ZMW')
-            ->assertSee('Loan Tenure (Duration)');
+            ->assertSee('Loan Tenure (Duration)')
+            ->assertSee('value="5 weeks"', false)
+            ->assertSee('id="interest_amount"', false)
+            ->assertSee('readonly', false);
     }
 
     public function test_admin_approval_sends_email_to_client(): void
@@ -595,21 +747,28 @@ class LoanWorkflowTest extends TestCase
 
     public function test_loan_officer_can_login_and_access_dashboard(): void
     {
+        $admin = Admin::create([
+            'username' => 'existing-admin-session',
+            'password' => Hash::make('password123'),
+            'role' => 'admin',
+        ]);
         Admin::create([
             'username' => 'loanofficer',
             'password' => Hash::make('password123'),
             'role' => 'loan_officer',
         ]);
 
-        $response = $this->post('/loan-officer/login', [
+        $response = $this->withSession(['admin_id' => $admin->id])->post('/loan-officer/login', [
             'username' => 'loanofficer',
             'password' => 'password123',
         ]);
 
-        $response->assertRedirect('/loan-officer/dashboard');
+        $response->assertRedirect('/loan-officer/dashboard')
+            ->assertSessionMissing('admin_id')
+            ->assertSessionHas('staff_role', 'loan_officer');
     }
 
-    public function test_field_agent_can_register_and_admin_dashboard_shows_role_summary(): void
+    public function test_field_agents_cannot_self_register_and_admin_dashboard_shows_role_summary(): void
     {
         Admin::create([
             'username' => 'adminuser',
@@ -629,16 +788,19 @@ class LoanWorkflowTest extends TestCase
             'role' => 'credit_officer',
         ]);
 
-        $registerResponse = $this->post('/field-agent/register', [
+        $this->post('/field-agent/register', [
+            'username' => 'fieldagent1',
+        ])->assertStatus(405);
+
+        $this->get('/field-agent/register')->assertNotFound();
+
+        Admin::create([
             'name' => 'Field Agent One',
             'username' => 'fieldagent1',
+            'email' => 'fieldagent1@example.com',
             'password' => 'secret123',
-            'password_confirmation' => 'secret123',
+            'role' => 'field_agent',
         ]);
-
-        $registerResponse->assertRedirect(route('loan.officer.login'))
-            ->assertSessionMissing('staff_id')
-            ->assertSessionHas('success', 'Account created. Please log in.');
         $this->assertDatabaseHas('admins', [
             'username' => 'fieldagent1',
             'role' => 'field_agent',

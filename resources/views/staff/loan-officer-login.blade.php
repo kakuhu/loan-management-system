@@ -9,6 +9,10 @@
             <div class="card p-4">
                 <h2 class="mb-4 text-center">Loan Officer Login</h2>
 
+                @if(session('status'))
+                    <div class="alert alert-success">{{ session('status') }}</div>
+                @endif
+
                 @if(session('success'))
                     <div class="alert alert-success">{{ session('success') }}</div>
                 @endif
@@ -33,6 +37,7 @@
                     </div>
                     <button type="submit" class="btn btn-primary w-100">Login</button>
                 </form>
+                <a class="text-center mt-3" href="{{ route('password.request') }}">Forgot your password?</a>
             </div>
         </div>
     </div>

@@ -22,26 +22,28 @@ class DatabaseSeeder extends Seeder
             'admin' => 'SEED_ADMIN_PASSWORD',
             'loan_officer' => 'SEED_LOAN_OFFICER_PASSWORD',
             'credit_officer' => 'SEED_CREDIT_OFFICER_PASSWORD',
-            'admin_email' => 'SEED_ADMIN_EMAIL',
         ];
 
         if (app()->environment('production')) {
             foreach ($environmentKeys as $account => $environmentKey) {
-                $value = $account === 'admin_email'
-                    ? config('seeding.emails.admin')
-                    : ($passwords[$account] ?? null);
+                $value = $passwords[$account] ?? null;
 
                 if (blank($value)) {
                     throw new RuntimeException("{$environmentKey} must be set before seeding production accounts.");
                 }
 
-                if ($account !== 'admin_email' && strlen($value) < 16) {
+                if (strlen($value) < 16) {
                     throw new RuntimeException("{$environmentKey} must contain at least 16 characters.");
                 }
             }
 
-            if (! filter_var(config('seeding.emails.admin'), FILTER_VALIDATE_EMAIL)) {
-                throw new RuntimeException('SEED_ADMIN_EMAIL must be a valid email address.');
+            foreach (['admin', 'loan_officer', 'credit_officer'] as $account) {
+                $environmentKey = 'SEED_'.strtoupper($account).'_EMAIL';
+                $email = config("seeding.emails.{$account}");
+
+                if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    throw new RuntimeException("{$environmentKey} must be a valid email address.");
+                }
             }
         }
 
@@ -60,22 +62,24 @@ class DatabaseSeeder extends Seeder
             $adminAttributes
         );
 
-        Admin::updateOrCreate(
-            ['username' => 'loanofficer'],
-            [
-                'name' => 'Loan Officer',
-                'password' => Hash::make($passwords['loan_officer'] ?? 'loan123'),
-                'role' => 'loan_officer',
-            ]
-        );
+        $loanOfficerAttributes = [
+            'name' => 'Loan Officer',
+            'password' => Hash::make($passwords['loan_officer'] ?? 'loan123'),
+            'role' => 'loan_officer',
+        ];
+        if (filled(config('seeding.emails.loan_officer'))) {
+            $loanOfficerAttributes['email'] = config('seeding.emails.loan_officer');
+        }
+        Admin::updateOrCreate(['username' => 'loanofficer'], $loanOfficerAttributes);
 
-        Admin::updateOrCreate(
-            ['username' => 'creditofficer'],
-            [
-                'name' => 'Credit Officer',
-                'password' => Hash::make($passwords['credit_officer'] ?? 'credit123'),
-                'role' => 'credit_officer',
-            ]
-        );
+        $creditOfficerAttributes = [
+            'name' => 'Credit Officer',
+            'password' => Hash::make($passwords['credit_officer'] ?? 'credit123'),
+            'role' => 'credit_officer',
+        ];
+        if (filled(config('seeding.emails.credit_officer'))) {
+            $creditOfficerAttributes['email'] = config('seeding.emails.credit_officer');
+        }
+        Admin::updateOrCreate(['username' => 'creditofficer'], $creditOfficerAttributes);
     }
 }

@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Admin;
 use App\Models\Applicant;
 use App\Models\LoanFormDocument;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
@@ -41,8 +42,8 @@ class DashboardController extends Controller
         $totalApplicants = Applicant::count();
         $approvedLoans = Applicant::where('loan_status', 'APPROVED')->count();
         $totalDisbursed = Applicant::where('loan_status', 'APPROVED')->sum('loan_amount');
-        $loanOfficers = \App\Models\Admin::where('role', 'loan_officer')->count();
-        $creditOfficers = \App\Models\Admin::where('role', 'credit_officer')->count();
+        $loanOfficers = Admin::where('role', 'loan_officer')->count();
+        $creditOfficers = Admin::where('role', 'credit_officer')->count();
         $collateralFormDocument = LoanFormDocument::query()->first();
 
         return view('admin.dashboard', compact(
@@ -56,62 +57,110 @@ class DashboardController extends Controller
         ));
     }
 
-    public function fieldAgentDashboard()
+    public function fieldAgentDashboard(Request $request)
     {
         if (! session('staff_id') || ! in_array(session('staff_role'), ['loan_officer', 'field_agent'])) {
             return redirect()->route('loan.officer.login');
         }
 
-        $applicants = Applicant::where('created_by', session('staff_id'))
-            ->whereIn('source', ['field_agent', 'loan_officer'])
-            ->whereIn('loan_status', ['PENDING_REVIEW', 'SUBMITTED', 'RECOMMENDED'])
-            ->orderByDesc('reg_date')
-            ->paginate(10, ['*'], 'active_applicants_page');
+        $search = trim($request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+        ])['search'] ?? '');
 
-        $reviewedApplicants = Applicant::where('created_by', session('staff_id'))
+        $applicantsQuery = Applicant::where('created_by', session('staff_id'))
             ->whereIn('source', ['field_agent', 'loan_officer'])
-            ->whereIn('loan_status', ['APPROVED', 'REJECTED', 'FULLY_REPAID'])
-            ->orderByDesc('reg_date')
-            ->paginate(10, ['*'], 'reviewed_applicants_page');
+            ->whereIn('loan_status', ['PENDING_REVIEW', 'SUBMITTED', 'RECOMMENDED']);
+        $reviewedApplicantsQuery = Applicant::where('created_by', session('staff_id'))
+            ->whereIn('source', ['field_agent', 'loan_officer'])
+            ->whereIn('loan_status', ['APPROVED', 'REJECTED', 'FULLY_REPAID']);
+        $this->applyApplicantSearch($applicantsQuery, $search);
+        $this->applyApplicantSearch($reviewedApplicantsQuery, $search);
 
-        return view('field-agent.dashboard', compact('applicants', 'reviewedApplicants'));
+        $applicants = $applicantsQuery
+            ->orderByDesc('reg_date')
+            ->paginate(10, ['*'], 'active_applicants_page')
+            ->withQueryString();
+        $reviewedApplicants = $reviewedApplicantsQuery
+            ->orderByDesc('reg_date')
+            ->paginate(10, ['*'], 'reviewed_applicants_page')
+            ->withQueryString();
+
+        return view('field-agent.dashboard', compact('applicants', 'reviewedApplicants', 'search'));
     }
 
-    public function loanOfficerDashboard()
+    public function loanOfficerDashboard(Request $request)
     {
         if (! session('staff_id') || ! in_array(session('staff_role'), ['loan_officer', 'field_agent'])) {
             return redirect()->route('loan.officer.login');
         }
 
-        $applicants = Applicant::where('created_by', session('staff_id'))
-            ->whereIn('source', ['loan_officer', 'field_agent'])
-            ->whereIn('loan_status', ['PENDING_REVIEW', 'SUBMITTED', 'RECOMMENDED'])
-            ->orderByDesc('reg_date')
-            ->paginate(10, ['*'], 'active_applicants_page');
+        $search = trim($request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+        ])['search'] ?? '');
 
-        $reviewedApplicants = Applicant::where('created_by', session('staff_id'))
+        $applicantsQuery = Applicant::where('created_by', session('staff_id'))
             ->whereIn('source', ['loan_officer', 'field_agent'])
-            ->whereIn('loan_status', ['APPROVED', 'REJECTED', 'FULLY_REPAID'])
-            ->orderByDesc('reg_date')
-            ->paginate(10, ['*'], 'reviewed_applicants_page');
+            ->whereIn('loan_status', ['PENDING_REVIEW', 'SUBMITTED', 'RECOMMENDED']);
+        $reviewedApplicantsQuery = Applicant::where('created_by', session('staff_id'))
+            ->whereIn('source', ['loan_officer', 'field_agent'])
+            ->whereIn('loan_status', ['APPROVED', 'REJECTED', 'FULLY_REPAID']);
+        $this->applyApplicantSearch($applicantsQuery, $search);
+        $this->applyApplicantSearch($reviewedApplicantsQuery, $search);
 
-        return view('staff.loan-officer-dashboard', compact('applicants', 'reviewedApplicants'));
+        $applicants = $applicantsQuery
+            ->orderByDesc('reg_date')
+            ->paginate(10, ['*'], 'active_applicants_page')
+            ->withQueryString();
+        $reviewedApplicants = $reviewedApplicantsQuery
+            ->orderByDesc('reg_date')
+            ->paginate(10, ['*'], 'reviewed_applicants_page')
+            ->withQueryString();
+
+        return view('staff.loan-officer-dashboard', compact('applicants', 'reviewedApplicants', 'search'));
     }
 
-    public function creditOfficerDashboard()
+    public function creditOfficerDashboard(Request $request)
     {
         if (! session('staff_id') || session('staff_role') !== 'credit_officer') {
             return redirect()->route('credit.officer.login');
         }
 
-        $applicants = Applicant::whereIn('loan_status', ['PENDING_REVIEW', 'SUBMITTED', 'RECOMMENDED'])
-            ->orderByDesc('reg_date')
-            ->paginate(10, ['*'], 'active_applicants_page');
+        $search = trim($request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+        ])['search'] ?? '');
 
-        $reviewedApplicants = Applicant::whereIn('loan_status', ['APPROVED', 'REJECTED', 'FULLY_REPAID'])
-            ->orderByDesc('reg_date')
-            ->paginate(10, ['*'], 'reviewed_applicants_page');
+        $applicantsQuery = Applicant::whereIn('loan_status', ['PENDING_REVIEW', 'SUBMITTED', 'RECOMMENDED']);
+        $reviewedApplicantsQuery = Applicant::whereIn('loan_status', ['APPROVED', 'REJECTED', 'FULLY_REPAID']);
+        $this->applyApplicantSearch($applicantsQuery, $search);
+        $this->applyApplicantSearch($reviewedApplicantsQuery, $search);
 
-        return view('staff.credit-officer-dashboard', compact('applicants', 'reviewedApplicants'));
+        $applicants = $applicantsQuery
+            ->orderByDesc('reg_date')
+            ->paginate(10, ['*'], 'active_applicants_page')
+            ->withQueryString();
+        $reviewedApplicants = $reviewedApplicantsQuery
+            ->orderByDesc('reg_date')
+            ->paginate(10, ['*'], 'reviewed_applicants_page')
+            ->withQueryString();
+
+        return view('staff.credit-officer-dashboard', compact('applicants', 'reviewedApplicants', 'search'));
+    }
+
+    private function applyApplicantSearch(Builder $query, string $search): void
+    {
+        if ($search === '') {
+            return;
+        }
+
+        $query->where(function (Builder $query) use ($search) {
+            $query->where('name', 'like', '%'.$search.'%')
+                ->orWhere('nrc', 'like', '%'.$search.'%')
+                ->orWhere('contacts', 'like', '%'.$search.'%')
+                ->orWhere('cell_number', 'like', '%'.$search.'%');
+
+            if (ctype_digit($search)) {
+                $query->orWhere('id', (int) $search);
+            }
+        });
     }
 }

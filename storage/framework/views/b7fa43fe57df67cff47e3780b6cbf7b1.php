@@ -16,6 +16,19 @@
         <div class="alert alert-success"><?php echo e(session('success')); ?></div>
     <?php endif; ?>
 
+    <form method="GET" action="<?php echo e(route('loan.officer.dashboard')); ?>" class="row g-2 align-items-end mb-3">
+        <div class="col-md-9">
+            <label class="form-label" for="application-search">Search your applications by name, contact, or NRC</label>
+            <input id="application-search" type="search" name="search" value="<?php echo e($search); ?>" class="form-control" maxlength="255" placeholder="Name, phone number, or NRC">
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-grow-1">Search</button>
+            <?php if($search !== ''): ?>
+                <a href="<?php echo e(route('loan.officer.dashboard')); ?>" class="btn btn-outline-secondary">Clear</a>
+            <?php endif; ?>
+        </div>
+    </form>
+
     <div class="d-flex justify-content-end mb-3">
         <a href="<?php echo e(route('loan.officer.applications.create')); ?>" class="btn btn-primary">Create client application</a>
     </div>
@@ -36,7 +49,7 @@
                 <tbody>
                     <?php $__empty_1 = true; $__currentLoopData = $applicants; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $applicant): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
                         <tr>
-                            <td><?php echo e($applicant->name); ?></td>
+                            <td><a href="<?php echo e(route('application.details', $applicant)); ?>"><?php echo e($applicant->name); ?></a></td>
                             <td><?php echo e($applicant->email); ?></td>
                             <td>K<?php echo e(number_format($applicant->loan_amount, 2)); ?></td>
                             <td>
@@ -98,7 +111,7 @@
                 <tbody>
                     <?php $__empty_1 = true; $__currentLoopData = $reviewedApplicants; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $applicant): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
                         <tr>
-                            <td><?php echo e($applicant->name); ?></td>
+                            <td><a href="<?php echo e(route('application.details', $applicant)); ?>"><?php echo e($applicant->name); ?></a></td>
                             <td><?php echo e($applicant->email); ?></td>
                             <td>K<?php echo e(number_format($applicant->loan_amount, 2)); ?></td>
                             <td><?php echo e($applicant->loan_status); ?></td>
