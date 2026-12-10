@@ -46,7 +46,6 @@
             <div class="card p-3 h-100 text-center">
                 <a href="{{ route('admin.applicants') }}" class="btn btn-primary w-100 mb-2">Recent Applicants</a>
                 <a href="{{ route('admin.approved_loans') }}" class="btn btn-success w-100 mb-2">Approved Loans</a>
-                <a href="{{ route('admin.monthly_report') }}" class="btn btn-warning w-100 mb-2">Monthly Report</a>
                 <a href="{{ route('admin.users.index') }}" class="btn btn-dark w-100 mb-2">Manage Users</a>
                 <a href="{{ route('admin.audit_logs') }}" class="btn btn-outline-dark w-100">Audit Trail</a>
             </div>
@@ -90,6 +89,49 @@
                 <h5>Credit Officers</h5>
                 <p class="display-6 mb-0">{{ $creditOfficers }}</p>
             </div>
+        </div>
+    </div>
+
+    <div class="card p-4 mb-4">
+        <h4>Pending Loan Closure Approvals</h4>
+        <div class="table-responsive mt-3">
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>Applicant</th>
+                        <th>Loan Amount</th>
+                        <th>Requested By</th>
+                        <th>Request Notes</th>
+                        <th>Decision</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($pendingClosureRequests as $closureRequest)
+                        <tr>
+                            <td>{{ $closureRequest->applicant->name }}</td>
+                            <td>K{{ number_format($closureRequest->applicant->loan_amount, 2) }}</td>
+                            <td>{{ $closureRequest->requestedBy->username }}</td>
+                            <td>{{ $closureRequest->request_notes ?: '-' }}</td>
+                            <td>
+                                <form method="POST" action="{{ route('admin.loan_closures.decision', $closureRequest) }}">
+                                    @csrf
+                                    <div class="mb-2">
+                                        <textarea name="review_notes" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="Admin note (required for rejection)"></textarea>
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        <button type="submit" name="decision" value="APPROVED" class="btn btn-sm btn-success">Approve</button>
+                                        <button type="submit" name="decision" value="REJECTED" class="btn btn-sm btn-outline-danger">Reject</button>
+                                    </div>
+                                </form>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="5" class="text-center">No closure requests are awaiting approval.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
     </div>
 

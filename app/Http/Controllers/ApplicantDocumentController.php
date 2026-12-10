@@ -60,18 +60,6 @@ class ApplicantDocumentController extends Controller
             return Storage::disk('local')->download($path);
         }
 
-        if (Str::startsWith($path, 'file/')) {
-            abort_unless(
-                basename($path) === substr($path, strlen('file/'))
-                    && file_exists(public_path($path)),
-                404
-            );
-
-            return response()->download(public_path($path));
-        }
-
-        abort_unless(Storage::disk('public')->exists($path), 404);
-
-        return Storage::disk('public')->download($path);
+        abort(404);
     }
 }

@@ -13,7 +13,7 @@
                     <h1>Helping your next step feel possible.</h1>
                     <p>Quick Aid Loan Limited gives individuals and businesses access to practical, transparent financing designed around real goals, steady planning, and a smoother path forward.</p>
                     <div class="hero-actions">
-                        <a class="btn-primary-custom" href="{{ route('loan.apply') }}">Apply for Loan</a>
+                        <button class="btn-primary-custom" type="button" data-bs-toggle="modal" data-bs-target="#loanApplicationInfoModal">Apply for Loan</button>
                         <a class="btn-secondary-custom" href="{{ route('loan.calculator') }}">Use Loan Calculator</a>
                     </div>
                 </div>
@@ -166,22 +166,22 @@
                 <div class="col-md-4">
                     <div class="process-step">
                         <div class="step-number">1</div>
-                        <h5>Apply online</h5>
-                        <p>Complete a quick application with your details, loan amount, and preferred repayment needs.</p>
+                        <h5>Send an enquiry</h5>
+                        <p>Email us your requested loan amount and your current monthly salary or wage.</p>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="process-step">
                         <div class="step-number">2</div>
-                        <h5>Review and assess</h5>
-                        <p>Our team reviews your request and checks the details to match you with the right loan solution.</p>
+                        <h5>Wait for review</h5>
+                        <p>Our team reviews your enquiry and contacts eligible applicants with the next steps.</p>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="process-step">
                         <div class="step-number">3</div>
-                        <h5>Get funded</h5>
-                        <p>Once approved, you receive support to move your plans forward with confidence and clarity.</p>
+                        <h5>Complete the application</h5>
+                        <p>If selected to continue, use the application link we send to provide the required details.</p>
                     </div>
                 </div>
             </div>
@@ -217,10 +217,10 @@
             <div class="cta-band d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-4">
                 <div>
                     <h3>Ready to take the next step?</h3>
-                    <p>Apply today or estimate your repayment with our loan calculator before you begin.</p>
+                    <p>Start by emailing our team to learn whether you are eligible, or estimate your repayment with our loan calculator.</p>
                 </div>
                 <div class="d-flex flex-wrap gap-3">
-                    <a href="{{ route('loan.apply') }}" class="btn-light-custom">Apply now</a>
+                    <button type="button" class="btn-light-custom" data-bs-toggle="modal" data-bs-target="#loanApplicationInfoModal">How to apply</button>
                     <a href="{{ route('loan.calculator') }}" class="btn-secondary-custom">Calculate loan</a>
                 </div>
             </div>

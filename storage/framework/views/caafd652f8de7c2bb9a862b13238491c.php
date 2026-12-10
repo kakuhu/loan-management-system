@@ -15,6 +15,13 @@
     <?php if(session('success')): ?>
         <div class="alert alert-success"><?php echo e(session('success')); ?></div>
     <?php endif; ?>
+    <?php if($errors->any()): ?>
+        <div class="alert alert-danger">
+            <?php $__currentLoopData = $errors->all(); $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $error): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                <div><?php echo e($error); ?></div>
+            <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+        </div>
+    <?php endif; ?>
 
     <form method="GET" action="<?php echo e(route('credit.officer.dashboard')); ?>" class="row g-2 align-items-end mb-3">
         <div class="col-md-9">
@@ -77,14 +84,6 @@
                                         </div>
                                         <button type="submit" class="btn btn-sm btn-success">Submit</button>
                                     </form>
-                                <?php elseif($applicant->loan_status === 'APPROVED'): ?>
-                                    <form method="POST" action="<?php echo e(route('credit.officer.close', $applicant)); ?>">
-                                        <?php echo csrf_field(); ?>
-                                        <div class="mb-2">
-                                            <textarea name="review_notes" class="form-control form-control-sm" rows="2" placeholder="Closing note"></textarea>
-                                        </div>
-                                        <button type="submit" class="btn btn-sm btn-warning">Mark fully repaid</button>
-                                    </form>
                                 <?php else: ?>
                                     <span class="badge bg-secondary"><?php echo e($applicant->loan_status); ?></span>
                                 <?php endif; ?>
@@ -143,11 +142,35 @@
                                 <?php endif; ?>
                             </td>
                             <td>
+                                <?php ($closureRequest = $applicant->latestClosureRequest); ?>
                                 <?php if($applicant->loan_status === 'APPROVED'): ?>
-                                    <form method="POST" action="<?php echo e(route('credit.officer.close', $applicant)); ?>">
-                                        <?php echo csrf_field(); ?>
-                                        <button type="submit" class="btn btn-sm btn-warning">Close loan</button>
-                                    </form>
+                                    <?php if($closureRequest?->status === \App\Models\LoanClosureRequest::STATUS_PENDING): ?>
+                                        <span class="badge bg-warning text-dark">Awaiting admin approval</span>
+                                    <?php elseif($closureRequest?->status === \App\Models\LoanClosureRequest::STATUS_APPROVED): ?>
+                                        <form method="POST" action="<?php echo e(route('credit.officer.close', $applicant)); ?>">
+                                            <?php echo csrf_field(); ?>
+                                            <div class="mb-2">
+                                                <textarea name="completion_notes" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="Completion note (optional)"></textarea>
+                                            </div>
+                                            <button type="submit" class="btn btn-sm btn-warning">Close approved loan</button>
+                                        </form>
+                                    <?php elseif($closureRequest?->status === \App\Models\LoanClosureRequest::STATUS_COMPLETED): ?>
+                                        <span class="text-success small fw-bold">Closed</span>
+                                    <?php else: ?>
+                                        <?php if($closureRequest?->status === \App\Models\LoanClosureRequest::STATUS_REJECTED): ?>
+                                            <div class="small text-danger mb-2">
+                                                Request rejected: <?php echo e($closureRequest->review_notes); ?>
+
+                                            </div>
+                                        <?php endif; ?>
+                                        <form method="POST" action="<?php echo e(route('credit.officer.closure.request', $applicant)); ?>">
+                                            <?php echo csrf_field(); ?>
+                                            <div class="mb-2">
+                                                <textarea name="request_notes" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="Repayment confirmation or request notes"></textarea>
+                                            </div>
+                                            <button type="submit" class="btn btn-sm btn-primary">Request closure approval</button>
+                                        </form>
+                                    <?php endif; ?>
                                 <?php elseif($applicant->loan_status === 'FULLY_REPAID'): ?>
                                     <span class="text-success small fw-bold">Closed</span>
                                 <?php else: ?>

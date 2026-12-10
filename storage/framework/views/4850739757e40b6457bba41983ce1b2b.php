@@ -40,7 +40,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Email</label>
-                                <input type="email" name="email" class="form-control form-control-lg rounded-4" maxlength="20" required>
+                                <input type="email" name="email" class="form-control form-control-lg rounded-4" maxlength="25" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">NRC</label>
@@ -48,11 +48,11 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Phone Number</label>
-                                <input type="number" name="contacts" class="form-control form-control-lg rounded-4" maxlength="15" required>
+                                <input type="text" name="contacts" class="form-control form-control-lg rounded-4" maxlength="10" minlength="10" pattern="[0-9]{10}" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Cell Number</label>
-                                <input type="number" name="cell_number" class="form-control form-control-lg rounded-4" maxlength="15">
+                                <input type="text" name="cell_number" class="form-control form-control-lg rounded-4" maxlength="10" minlength="10" pattern="[0-9]{10}" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">GPS coordinates &amp; location</label>

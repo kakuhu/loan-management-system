@@ -36,15 +36,33 @@ class EncryptedDocumentStorage
     {
         $extension = $upload->guessExtension() ?: 'bin';
 
+        return $this->storeContents($upload->get(), $extension);
+    }
+
+    public function storeContents(string $contents, string $extension): string
+    {
         if (preg_match('/\A[a-z0-9]{1,10}\z/i', $extension) !== 1) {
             $extension = 'bin';
         }
 
         $path = self::PATH_PREFIX.Str::random(40).'.'.$extension.'.enc';
-        $encryptedContents = $this->encrypter->encryptString($upload->get());
+        $encryptedContents = $this->encrypter->encryptString($contents);
 
         if (! Storage::disk('local')->put($path, $encryptedContents)) {
             throw new RuntimeException('The encrypted document could not be saved.');
+        }
+
+        $storedContents = Storage::disk('local')->get($path);
+        if (
+            ! is_string($storedContents)
+            || ! hash_equals(
+                hash('sha256', $contents),
+                hash('sha256', $this->encrypter->decryptString($storedContents))
+            )
+        ) {
+            Storage::disk('local')->delete($path);
+
+            throw new RuntimeException('The encrypted document failed its storage verification.');
         }
 
         return $path;

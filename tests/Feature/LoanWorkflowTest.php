@@ -300,7 +300,7 @@ class LoanWorkflowTest extends TestCase
             ->assertSee('Client has a stable income and collateral.');
     }
 
-    public function test_admin_dashboard_uses_legacy_file_folder_preview_when_storage_link_is_missing(): void
+    public function test_applicant_document_route_does_not_serve_legacy_public_files(): void
     {
         Admin::create([
             'username' => 'legacy-admin',
@@ -338,8 +338,7 @@ class LoanWorkflowTest extends TestCase
 
             $this->withSession(['admin_id' => 1])
                 ->get(route('applicant.document.download', [$applicant, 'attachment']))
-                ->assertOk()
-                ->assertDownload();
+                ->assertNotFound();
         } finally {
             if (file_exists($legacyFilePath)) {
                 unlink($legacyFilePath);
@@ -667,10 +666,50 @@ class LoanWorkflowTest extends TestCase
 
         $response->assertRedirect('/admin/recent-applicants');
 
-        Mail::assertSent(LoanApprovedMail::class, function ($mail) use ($applicant) {
+        Mail::assertQueued(LoanApprovedMail::class, function ($mail) use ($applicant) {
             return $mail->hasTo($applicant->email)
                 && $mail->applicant->id === $applicant->id;
         });
+    }
+
+    public function test_email_queue_failure_does_not_reverse_admin_loan_approval(): void
+    {
+        $admin = Admin::create([
+            'username' => 'queue-failure-admin',
+            'password' => Hash::make('adminpass'),
+            'role' => 'admin',
+        ]);
+
+        $applicant = Applicant::create([
+            'name' => 'Approval Without Mail',
+            'email' => 'client@example.com',
+            'nrc' => 'queue-failure-nrc',
+            'contacts' => '0977000000',
+            'loan_amount' => 5000,
+            'loan_duration' => 12,
+            'loan_status' => 'RECOMMENDED',
+            'source' => 'loan_officer',
+            'reg_date' => now()->toDateString(),
+        ]);
+
+        Mail::shouldReceive('to')
+            ->once()
+            ->with($applicant->email)
+            ->andThrow(new \RuntimeException('Queue unavailable'));
+
+        $this->withSession([
+            'admin_id' => $admin->id,
+            'admin_name' => 'queue-failure-admin',
+        ])->post('/admin/applications/'.$applicant->id.'/decision', [
+            'decision' => 'APPROVED',
+            'review_notes' => 'Approved after review.',
+        ])->assertRedirect('/admin/recent-applicants')
+            ->assertSessionHas('warning');
+
+        $this->assertDatabaseHas('applicants', [
+            'id' => $applicant->id,
+            'loan_status' => 'APPROVED',
+        ]);
     }
 
     public function test_admin_can_reject_application_with_comments_for_staff(): void
@@ -709,7 +748,7 @@ class LoanWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_credit_officer_can_mark_loan_as_fully_repaid(): void
+    public function test_credit_officer_cannot_close_a_loan_without_admin_approval(): void
     {
         $creditOfficer = Admin::create([
             'username' => 'creditofficer',
@@ -729,20 +768,19 @@ class LoanWorkflowTest extends TestCase
             'reg_date' => now()->toDateString(),
         ]);
 
-        $response = $this->withSession([
+        $this->withSession([
             'staff_id' => $creditOfficer->id,
             'staff_name' => 'creditofficer',
             'staff_role' => 'credit_officer',
-        ])->post('/credit-officer/applications/' . $applicant->id . '/close', [
-            'review_notes' => 'Customer has fully repaid the loan balance.',
-        ]);
+        ])->post(route('credit.officer.close', $applicant), [
+            'completion_notes' => 'Customer has fully repaid the loan balance.',
+        ])->assertSessionHasErrors('closure');
 
-        $response->assertRedirect('/credit-officer/dashboard');
         $this->assertDatabaseHas('applicants', [
             'id' => $applicant->id,
-            'loan_status' => 'FULLY_REPAID',
-            'review_notes' => 'Customer has fully repaid the loan balance.',
+            'loan_status' => 'APPROVED',
         ]);
+        $this->assertDatabaseCount('loan_closure_requests', 0);
     }
 
     public function test_loan_officer_can_login_and_access_dashboard(): void

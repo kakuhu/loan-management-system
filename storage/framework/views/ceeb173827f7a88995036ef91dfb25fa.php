@@ -66,7 +66,7 @@
                             </div>
                             <div class="col-12">
                                 <label class="form-label" for="contacts">Phone Number <span class="text-danger">*</span></label>
-                                <input id="contacts" type="number" name="contacts" value="<?php echo e(old('contacts')); ?>" class="form-control" placeholder="+260 ..." maxlength="15" required>
+                                <input id="contacts" type="text" name="contacts" value="<?php echo e(old('contacts')); ?>" class="form-control" placeholder="+260 ..." maxlength="10" minlength="10" pattern="[0-9]{10}" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')" required>
                             </div>
                             <div class="col-12"><span class="form-label">Residential Address <span class="text-danger">*</span></span></div>
                             <div class="col-12">
@@ -87,7 +87,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="zip_code">Zip Code</label>
-                                <input id="zip_code" type="text" name="zip_code" value="<?php echo e(old('zip_code')); ?>" maxlength="10" class="form-control">
+                                <input id="zip_code" type="text" name="zip_code" value="<?php echo e(old('zip_code')); ?>" maxlength="5" class="form-control" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="country">Country <span class="text-danger">*</span></label>

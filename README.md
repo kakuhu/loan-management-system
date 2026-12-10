@@ -60,7 +60,15 @@ The Laravel framework is open-sourced software licensed under the [MIT license](
 
 ## Account login and password recovery
 
-Admin, loan officer, field agent, and credit officer accounts sign in with their username and password. Passwords are hashed before they are stored for every role. Admins create and edit accounts from **Manage Users** on the admin dashboard; self-registration is disabled. Each account needs a unique, accessible email address to use password recovery.
+Loan officer, field agent, and credit officer accounts sign in with their username and password. Administrator sign-in requires a second factor after the password: a six-digit email code, an authenticator-app code, or a one-time recovery code. Email codes expire after 10 minutes. TOTP secrets and recovery-code hashes are encrypted in the database; recovery codes are shown only once. Passwords are hashed before they are stored for every role. Admins create and edit accounts from **Manage Users** on the admin dashboard; self-registration is disabled. Password recovery still requires a unique, accessible email address.
+
+To configure authenticator MFA for an administrator, run this command from a secure server terminal and save the displayed recovery codes privately:
+
+```powershell
+php artisan admin:mfa:enable-totp admin-username
+```
+
+The command displays the authenticator setup key and provisioning URI once. Do not paste either into chat, email, logs, or source control. To replace an existing authenticator and invalidate its old recovery codes, use `--rotate`.
 
 Forgot-password links are available on the admin, loan officer, and credit officer login pages. Configure a recovery email on an existing account with:
 
@@ -69,11 +77,17 @@ php artisan migrate
 php artisan account:set-email loanofficer your-address@example.com
 ```
 
-Replace `loanofficer` with the account's username. The legacy `admin:set-email` command is also supported for any account role. Admins must provide an initial password when creating a user and share it through a secure channel.
+Replace `loanofficer` with the account's username. The legacy `admin:set-email` command is also supported for any account role. Set an administrator's MFA and recovery email with `php artisan admin:set-mfa-email admin-username admin@example.com`. Admins must provide an initial password when creating a user and share it through a secure channel.
 
-Seeded production accounts require `SEED_ADMIN_EMAIL`, `SEED_LOAN_OFFICER_EMAIL`, and `SEED_CREDIT_OFFICER_EMAIL`, in addition to their password variables. Configure the `MAIL_*` settings in `.env` to deliver reset links. With the default `MAIL_MAILER=log`, reset links are written to `storage/logs/laravel.log` rather than sent to an inbox.
+Seeded production accounts require `SEED_ADMIN_EMAIL`, `SEED_LOAN_OFFICER_EMAIL`, and `SEED_CREDIT_OFFICER_EMAIL`, in addition to their password variables. Configure `MAIL_MAILER`, `MAIL_SCHEME`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, and `MAIL_FROM_NAME` in `.env` or the hosting provider's secret environment settings. Admin MFA and password recovery use this mail configuration; the sender address must be accepted by your mail provider. Email delivery is queued so a mail outage does not block loan approval or remove the authenticator/recovery-code sign-in options. Keep `QUEUE_CONNECTION=database` and run a supervised queue worker in production:
 
-For an Infomaniak mailbox, the current [Infomaniak mail settings guide](https://faq.infomaniak.com/468) recommends SMTP host `mail.infomaniak.com`, authentication with the full email address, and port `587` with STARTTLS. Configure the hosting provider's secret environment settings with `MAIL_MAILER=smtp`, `MAIL_SCHEME=smtp`, `MAIL_HOST=mail.infomaniak.com`, `MAIL_PORT=587`, `MAIL_USERNAME` set to the full mailbox address, `MAIL_PASSWORD` set to a dedicated device password, and `MAIL_FROM_ADDRESS` set to that mailbox. Port `465` uses implicit TLS instead (`MAIL_SCHEME=smtps`). This application reads `MAIL_SCHEME`; setting only `MAIL_ENCRYPTION` will not configure its SMTP transport. Never commit the mailbox password or put it in chat. After changing environment values, clear Laravel's cached configuration with `php artisan config:clear` and restart the app (or rebuild the config cache for production).
+```powershell
+php artisan queue:work --tries=3 --timeout=90
+```
+
+Monitor failed deliveries with `php artisan queue:failed`; after fixing SMTP, retry them with `php artisan queue:retry all`.
+
+Use your mail provider's current SMTP host, authentication, and security settings. For port 465 use implicit TLS (`MAIL_SCHEME=smtps`); for port 587 use STARTTLS (`MAIL_SCHEME=smtp`). This application reads `MAIL_SCHEME`; setting only `MAIL_ENCRYPTION` will not configure its SMTP transport. The `.env.example` values are placeholders. Never commit a real mailbox password; rotate any credential previously exposed in Git history. After changing environment values, clear Laravel's cached configuration with `php artisan config:clear` and restart the app (or rebuild the config cache for production).
 
 ## Applicant document encryption
 
@@ -86,6 +100,22 @@ php -r "echo 'base64:'.base64_encode(random_bytes(32)), PHP_EOL;"
 ```
 
 Do not reuse `APP_KEY`, commit this key, or store it beside document backups. Back it up securely and separately: losing it makes encrypted documents unrecoverable. Do not rotate it without first planning how existing documents will be re-encrypted. Files already stored by older versions are not retroactively encrypted; migrate any legacy documents before bringing them into production.
+
+### Migrate legacy applicant documents
+
+The migration command considers only files referenced by applicant document fields. It does not move site images, public forms, or other unreferenced files. First back up the database and files, then put the app in maintenance mode and run the dry run:
+
+```powershell
+php artisan applicants:migrate-public-documents
+```
+
+Review the counts. To encrypt the referenced files into private storage, update their database paths, and remove their public copies:
+
+```powershell
+php artisan applicants:migrate-public-documents --apply
+```
+
+Do not resume traffic until the command reports no missing/unrecognized paths or source-deletion failures. Files not referenced by an applicant record are deliberately left untouched and need separate review.
 
 ### Verify document encryption
 

@@ -15,6 +15,13 @@
     @if(session('success'))
         <div class="alert alert-success">{{ session('success') }}</div>
     @endif
+    @if($errors->any())
+        <div class="alert alert-danger">
+            @foreach($errors->all() as $error)
+                <div>{{ $error }}</div>
+            @endforeach
+        </div>
+    @endif
 
     <form method="GET" action="{{ route('credit.officer.dashboard') }}" class="row g-2 align-items-end mb-3">
         <div class="col-md-9">
@@ -77,14 +84,6 @@
                                         </div>
                                         <button type="submit" class="btn btn-sm btn-success">Submit</button>
                                     </form>
-                                @elseif($applicant->loan_status === 'APPROVED')
-                                    <form method="POST" action="{{ route('credit.officer.close', $applicant) }}">
-                                        @csrf
-                                        <div class="mb-2">
-                                            <textarea name="review_notes" class="form-control form-control-sm" rows="2" placeholder="Closing note"></textarea>
-                                        </div>
-                                        <button type="submit" class="btn btn-sm btn-warning">Mark fully repaid</button>
-                                    </form>
                                 @else
                                     <span class="badge bg-secondary">{{ $applicant->loan_status }}</span>
                                 @endif
@@ -140,11 +139,34 @@
                                 @endif
                             </td>
                             <td>
+                                @php($closureRequest = $applicant->latestClosureRequest)
                                 @if($applicant->loan_status === 'APPROVED')
-                                    <form method="POST" action="{{ route('credit.officer.close', $applicant) }}">
-                                        @csrf
-                                        <button type="submit" class="btn btn-sm btn-warning">Close loan</button>
-                                    </form>
+                                    @if($closureRequest?->status === \App\Models\LoanClosureRequest::STATUS_PENDING)
+                                        <span class="badge bg-warning text-dark">Awaiting admin approval</span>
+                                    @elseif($closureRequest?->status === \App\Models\LoanClosureRequest::STATUS_APPROVED)
+                                        <form method="POST" action="{{ route('credit.officer.close', $applicant) }}">
+                                            @csrf
+                                            <div class="mb-2">
+                                                <textarea name="completion_notes" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="Completion note (optional)"></textarea>
+                                            </div>
+                                            <button type="submit" class="btn btn-sm btn-warning">Close approved loan</button>
+                                        </form>
+                                    @elseif($closureRequest?->status === \App\Models\LoanClosureRequest::STATUS_COMPLETED)
+                                        <span class="text-success small fw-bold">Closed</span>
+                                    @else
+                                        @if($closureRequest?->status === \App\Models\LoanClosureRequest::STATUS_REJECTED)
+                                            <div class="small text-danger mb-2">
+                                                Request rejected: {{ $closureRequest->review_notes }}
+                                            </div>
+                                        @endif
+                                        <form method="POST" action="{{ route('credit.officer.closure.request', $applicant) }}">
+                                            @csrf
+                                            <div class="mb-2">
+                                                <textarea name="request_notes" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="Repayment confirmation or request notes"></textarea>
+                                            </div>
+                                            <button type="submit" class="btn btn-sm btn-primary">Request closure approval</button>
+                                        </form>
+                                    @endif
                                 @elseif($applicant->loan_status === 'FULLY_REPAID')
                                     <span class="text-success small fw-bold">Closed</span>
                                 @else

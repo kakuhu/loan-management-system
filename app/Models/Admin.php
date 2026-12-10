@@ -29,6 +29,10 @@ class Admin extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'totp_secret' => 'encrypted',
+            'totp_confirmed_at' => 'datetime',
+            'totp_last_used_step' => 'integer',
+            'mfa_recovery_codes' => 'encrypted:array',
         ];
     }
 }

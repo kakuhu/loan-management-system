@@ -32,6 +32,9 @@ Route::get('/field-agent/register', fn () => abort(404));
 
 Route::get('/admin/login', [AuthController::class, 'adminLoginForm'])->name('admin.login');
 Route::post('/admin/login', [AuthController::class, 'adminLogin'])->name('admin.login.submit');
+Route::get('/admin/mfa', [AuthController::class, 'adminMfaForm'])->name('admin.mfa');
+Route::post('/admin/mfa', [AuthController::class, 'verifyAdminMfa'])->name('admin.mfa.verify');
+Route::post('/admin/mfa/resend', [AuthController::class, 'resendAdminMfaCode'])->name('admin.mfa.resend');
 Route::get('/forgot-password', [AdminPasswordResetController::class, 'requestForm'])
     ->name('password.request');
 Route::post('/forgot-password', [AdminPasswordResetController::class, 'sendResetLink'])
@@ -60,6 +63,7 @@ Route::middleware(EnsureAdminAuthenticated::class)->group(function () {
     Route::get('/admin/audit-logs', [AdminController::class, 'auditLogs'])->name('admin.audit_logs');
     Route::post('/admin/collateral-form', [AdminController::class, 'updateCollateralForm'])->name('admin.collateral_form.update');
     Route::post('/admin/applications/{applicant}/decision', [LoanWorkflowController::class, 'finalDecision'])->name('admin.application.decision');
+    Route::post('/admin/loan-closure-requests/{closureRequest}/decision', [LoanWorkflowController::class, 'decideClosureRequest'])->name('admin.loan_closures.decision');
 });
 
 Route::match(['get', 'post'], '/field-agent/login', fn () => redirect()->route('loan.officer.login'))
@@ -84,6 +88,7 @@ Route::post('/credit-officer/login', [AuthController::class, 'creditOfficerLogin
 Route::middleware(EnsureStaffAuthenticated::class.':credit.officer.login,credit_officer')->group(function () {
     Route::get('/credit-officer/dashboard', [DashboardController::class, 'creditOfficerDashboard'])->name('credit.officer.dashboard');
     Route::post('/credit-officer/applications/{applicant}/recommend', [LoanWorkflowController::class, 'recommend'])->name('credit.officer.recommend');
+    Route::post('/credit-officer/applications/{applicant}/closure-request', [LoanWorkflowController::class, 'requestClosureApproval'])->name('credit.officer.closure.request');
     Route::post('/credit-officer/applications/{applicant}/close', [LoanWorkflowController::class, 'closeLoan'])->name('credit.officer.close');
 });
 

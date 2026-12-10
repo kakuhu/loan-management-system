@@ -2,11 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Mail\AdminLoginCodeMail;
 use App\Models\Admin;
+use App\Services\AdminMfaService;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class AdminAuthenticationTest extends TestCase
@@ -31,10 +35,12 @@ class AdminAuthenticationTest extends TestCase
             ->assertRedirect(route('admin.login'));
     }
 
-    public function test_admin_sign_in_succeeds_without_email_or_mfa(): void
+    public function test_admin_sign_in_requires_email_verification_code(): void
     {
+        Mail::fake();
         $admin = Admin::create([
             'username' => 'secure-admin',
+            'email' => 'secure-admin@example.com',
             'password' => 'secure-password',
             'role' => 'admin',
         ]);
@@ -42,7 +48,23 @@ class AdminAuthenticationTest extends TestCase
         $this->post(route('admin.login.submit'), [
             'username' => $admin->username,
             'password' => 'secure-password',
-        ])->assertRedirect(route('admin.dashboard'))
+        ])->assertRedirect(route('admin.mfa'))
+            ->assertSessionHas('pending_admin_id', $admin->id)
+            ->assertSessionMissing('admin_id')
+            ->assertSessionMissing('staff_id');
+
+        $code = null;
+        Mail::assertQueued(AdminLoginCodeMail::class, function (AdminLoginCodeMail $mail) use (&$code, $admin): bool {
+            $code = $mail->code;
+
+            return $mail->hasTo($admin->email);
+        });
+
+        $this->get(route('admin.dashboard'))->assertRedirect(route('admin.login'));
+        $this->get(route('admin.mfa'))->assertOk();
+
+        $this->post(route('admin.mfa.verify'), ['code' => $code])
+            ->assertRedirect(route('admin.dashboard'))
             ->assertSessionHas('admin_id', $admin->id)
             ->assertSessionMissing('pending_admin_id');
 
@@ -52,8 +74,234 @@ class AdminAuthenticationTest extends TestCase
             'subject_type' => 'admin',
             'subject_id' => $admin->id,
         ]);
+    }
 
-        $this->get('/admin/mfa')->assertNotFound();
+    public function test_admin_without_configured_email_cannot_sign_in_and_staff_login_does_not_send_mfa(): void
+    {
+        Mail::fake();
+        $admin = Admin::create([
+            'username' => 'admin-without-email',
+            'password' => 'secure-password',
+            'role' => 'admin',
+        ]);
+
+        $this->post(route('admin.login.submit'), [
+            'username' => $admin->username,
+            'password' => 'secure-password',
+        ])->assertSessionHasErrors('email')
+            ->assertSessionMissing('admin_id');
+
+        $staff = Admin::create([
+            'username' => 'staff-with-email',
+            'email' => 'staff@example.com',
+            'password' => 'secure-password',
+            'role' => 'loan_officer',
+        ]);
+
+        $this->post(route('loan.officer.login.submit'), [
+            'username' => $staff->username,
+            'password' => 'secure-password',
+        ])->assertRedirect(route('loan.officer.dashboard'))
+            ->assertSessionHas('staff_id', $staff->id)
+            ->assertSessionMissing('pending_admin_id');
+
+        Mail::assertNothingQueued();
+    }
+
+    public function test_incorrect_admin_verification_code_does_not_authenticate_and_correct_code_is_one_time(): void
+    {
+        Mail::fake();
+        $admin = Admin::create([
+            'username' => 'mfa-admin',
+            'email' => 'mfa-admin@example.com',
+            'password' => 'secure-password',
+            'role' => 'admin',
+        ]);
+
+        $this->post(route('admin.login.submit'), [
+            'username' => $admin->username,
+            'password' => 'secure-password',
+        ])->assertRedirect(route('admin.mfa'));
+
+        $code = null;
+        Mail::assertQueued(AdminLoginCodeMail::class, function (AdminLoginCodeMail $mail) use (&$code): bool {
+            $code = $mail->code;
+
+            return true;
+        });
+
+        $incorrectCode = $code === '000000' ? '000001' : '000000';
+        $this->post(route('admin.mfa.verify'), ['code' => $incorrectCode])
+            ->assertSessionHasErrors('code')
+            ->assertSessionMissing('admin_id');
+
+        $this->post(route('admin.mfa.verify'), ['code' => $code])
+            ->assertRedirect(route('admin.dashboard'))
+            ->assertSessionHas('admin_id', $admin->id);
+
+        $this->post(route('logout'))
+            ->assertRedirect(route('landing'))
+            ->assertSessionMissing('admin_id');
+
+        $this->post(route('admin.mfa.verify'), ['code' => $code])
+            ->assertRedirect(route('admin.login'))
+            ->assertSessionMissing('admin_id');
+    }
+
+    public function test_expired_admin_code_can_be_resent_and_used(): void
+    {
+        Mail::fake();
+        $admin = Admin::create([
+            'username' => 'expired-mfa-admin',
+            'email' => 'expired-mfa-admin@example.com',
+            'password' => 'secure-password',
+            'role' => 'admin',
+        ]);
+
+        $this->post(route('admin.login.submit'), [
+            'username' => $admin->username,
+            'password' => 'secure-password',
+        ])->assertRedirect(route('admin.mfa'));
+
+        $this->withSession([
+            'pending_admin_code_expires_at' => now()->subMinute()->timestamp,
+        ])->post(route('admin.mfa.verify'), ['code' => '123456'])
+            ->assertRedirect(route('admin.mfa'))
+            ->assertSessionHasErrors('code')
+            ->assertSessionMissing('admin_id');
+
+        $this->post(route('admin.mfa.resend'))
+            ->assertRedirect(route('admin.mfa'));
+
+        $code = null;
+        Mail::assertQueued(AdminLoginCodeMail::class, function (AdminLoginCodeMail $mail) use (&$code, $admin): bool {
+            $code = $mail->code;
+
+            return $mail->hasTo($admin->email);
+        });
+
+        $this->post(route('admin.mfa.verify'), ['code' => $code])
+            ->assertRedirect(route('admin.dashboard'))
+            ->assertSessionHas('admin_id', $admin->id);
+    }
+
+    public function test_admin_can_sign_in_with_authenticator_when_email_is_not_configured(): void
+    {
+        Mail::fake();
+        $admin = Admin::create([
+            'username' => 'totp-admin',
+            'password' => 'secure-password',
+            'role' => 'admin',
+        ]);
+        $provisioning = app(AdminMfaService::class)->provision($admin);
+        $code = app(Google2FA::class)->getCurrentOtp($provisioning['secret']);
+
+        $this->post(route('admin.login.submit'), [
+            'username' => $admin->username,
+            'password' => 'secure-password',
+        ])->assertRedirect(route('admin.mfa'))
+            ->assertSessionHas('pending_admin_id', $admin->id)
+            ->assertSessionHas('pending_admin_email_status', 'unavailable');
+
+        $this->post(route('admin.mfa.verify'), ['code' => $code])
+            ->assertRedirect(route('admin.dashboard'))
+            ->assertSessionHas('admin_id', $admin->id);
+
+        Mail::assertNothingQueued();
+    }
+
+    public function test_admin_can_sign_in_with_authenticator_when_email_queue_fails(): void
+    {
+        $admin = Admin::create([
+            'username' => 'email-failure-totp-admin',
+            'email' => 'email-failure@example.com',
+            'password' => 'secure-password',
+            'role' => 'admin',
+        ]);
+        $provisioning = app(AdminMfaService::class)->provision($admin);
+        $code = app(Google2FA::class)->getCurrentOtp($provisioning['secret']);
+
+        Mail::shouldReceive('to')
+            ->once()
+            ->with($admin->email)
+            ->andThrow(new \RuntimeException('Queue unavailable'));
+
+        $this->post(route('admin.login.submit'), [
+            'username' => $admin->username,
+            'password' => 'secure-password',
+        ])->assertRedirect(route('admin.mfa'))
+            ->assertSessionHas('pending_admin_email_status', 'unavailable');
+
+        $this->post(route('admin.mfa.verify'), ['code' => $code])
+            ->assertRedirect(route('admin.dashboard'))
+            ->assertSessionHas('admin_id', $admin->id);
+    }
+
+    public function test_admin_recovery_codes_are_single_use(): void
+    {
+        Mail::fake();
+        $admin = Admin::create([
+            'username' => 'recovery-admin',
+            'email' => 'recovery-admin@example.com',
+            'password' => 'secure-password',
+            'role' => 'admin',
+        ]);
+        $provisioning = app(AdminMfaService::class)->provision($admin);
+        $recoveryCode = $provisioning['recovery_codes'][0];
+
+        $this->post(route('admin.login.submit'), [
+            'username' => $admin->username,
+            'password' => 'secure-password',
+        ])->assertRedirect(route('admin.mfa'));
+
+        $this->post(route('admin.mfa.verify'), ['code' => $recoveryCode])
+            ->assertRedirect(route('admin.dashboard'))
+            ->assertSessionHas('admin_id', $admin->id);
+
+        $this->post(route('logout'));
+        $this->post(route('admin.login.submit'), [
+            'username' => $admin->username,
+            'password' => 'secure-password',
+        ])->assertRedirect(route('admin.mfa'));
+
+        $this->post(route('admin.mfa.verify'), ['code' => $recoveryCode])
+            ->assertSessionHasErrors('code')
+            ->assertSessionMissing('admin_id');
+    }
+
+    public function test_totp_setup_command_provisions_an_admin_with_recovery_codes(): void
+    {
+        $admin = Admin::create([
+            'username' => 'provisioned-admin',
+            'email' => 'provisioned@example.com',
+            'password' => 'secure-password',
+            'role' => 'admin',
+        ]);
+
+        $this->artisan('admin:mfa:enable-totp', ['username' => $admin->username])
+            ->expectsOutputToContain('Manual key:')
+            ->assertExitCode(0);
+
+        $admin->refresh();
+        $this->assertNotNull($admin->totp_secret);
+        $this->assertNotNull($admin->totp_confirmed_at);
+        $this->assertCount(10, $admin->mfa_recovery_codes);
+    }
+
+    public function test_authenticator_code_cannot_be_reused(): void
+    {
+        $admin = Admin::create([
+            'username' => 'replay-protected-admin',
+            'email' => 'replay-protected@example.com',
+            'password' => 'secure-password',
+            'role' => 'admin',
+        ]);
+        $provisioning = app(AdminMfaService::class)->provision($admin);
+        $code = app(Google2FA::class)->getCurrentOtp($provisioning['secret']);
+        $mfa = app(AdminMfaService::class);
+
+        $this->assertTrue($mfa->verifyTotp($admin, $code));
+        $this->assertFalse($mfa->verifyTotp($admin, $code));
     }
 
     public function test_passwords_are_hashed_for_every_account_role(): void

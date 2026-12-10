@@ -4,6 +4,13 @@
 
 <?php $__env->startSection('content'); ?>
 <div class="container py-5">
+    <?php if(session('success')): ?>
+        <div class="alert alert-success"><?php echo e(session('success')); ?></div>
+    <?php endif; ?>
+    <?php if(session('warning')): ?>
+        <div class="alert alert-warning"><?php echo e(session('warning')); ?></div>
+    <?php endif; ?>
+
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h2>Recent Applicants</h2>
         <a href="<?php echo e(route('admin.dashboard')); ?>" class="btn btn-secondary">Back to dashboard</a>

@@ -4,6 +4,13 @@
 
 @section('content')
 <div class="container py-5">
+    @if(session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
+    @if(session('warning'))
+        <div class="alert alert-warning">{{ session('warning') }}</div>
+    @endif
+
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h2>Recent Applicants</h2>
         <a href="{{ route('admin.dashboard') }}" class="btn btn-secondary">Back to dashboard</a>

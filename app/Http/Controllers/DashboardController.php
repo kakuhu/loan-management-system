@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Admin;
 use App\Models\Applicant;
+use App\Models\LoanClosureRequest;
 use App\Models\LoanFormDocument;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -45,6 +46,13 @@ class DashboardController extends Controller
         $loanOfficers = Admin::where('role', 'loan_officer')->count();
         $creditOfficers = Admin::where('role', 'credit_officer')->count();
         $collateralFormDocument = LoanFormDocument::query()->first();
+        $pendingClosureRequests = LoanClosureRequest::query()
+            ->with(['applicant', 'requestedBy'])
+            ->where('status', LoanClosureRequest::STATUS_PENDING)
+            ->whereHas('applicant', fn (Builder $query) => $query->where('loan_status', 'APPROVED'))
+            ->orderBy('created_at')
+            ->limit(10)
+            ->get();
 
         return view('admin.dashboard', compact(
             'recentApplicants',
@@ -53,7 +61,8 @@ class DashboardController extends Controller
             'totalDisbursed',
             'loanOfficers',
             'creditOfficers',
-            'collateralFormDocument'
+            'collateralFormDocument',
+            'pendingClosureRequests'
         ));
     }
 
@@ -130,7 +139,8 @@ class DashboardController extends Controller
         ])['search'] ?? '');
 
         $applicantsQuery = Applicant::whereIn('loan_status', ['PENDING_REVIEW', 'SUBMITTED', 'RECOMMENDED']);
-        $reviewedApplicantsQuery = Applicant::whereIn('loan_status', ['APPROVED', 'REJECTED', 'FULLY_REPAID']);
+        $reviewedApplicantsQuery = Applicant::with('latestClosureRequest')
+            ->whereIn('loan_status', ['APPROVED', 'REJECTED', 'FULLY_REPAID']);
         $this->applyApplicantSearch($applicantsQuery, $search);
         $this->applyApplicantSearch($reviewedApplicantsQuery, $search);
 

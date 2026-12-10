@@ -14,6 +14,22 @@ class PublicLoanApplicationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_public_apply_actions_open_instructions_while_application_url_remains_available(): void
+    {
+        $applyUrl = route('loan.apply');
+
+        $this->get(route('landing'))
+            ->assertOk()
+            ->assertSee('data-bs-target="#loanApplicationInfoModal"', false)
+            ->assertSee('How to apply for a loan at Quick Aid Loans')
+            ->assertSee('mailto:Info@mahafu.com', false)
+            ->assertDontSee('href="'.$applyUrl.'"', false);
+
+        $this->get($applyUrl)
+            ->assertOk()
+            ->assertSee('id="loan-application-form"', false);
+    }
+
     public function test_loan_calculator_shows_customer_type_rates_and_week_based_terms(): void
     {
         $this->get(route('loan.calculator'))

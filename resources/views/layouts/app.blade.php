@@ -155,12 +155,14 @@
         .btn-light-custom {
             border-radius: 999px;
             padding: 0.9rem 1.6rem;
+            font: inherit;
             font-weight: 700;
             border: none;
             transition: transform 0.2s ease, box-shadow 0.2s ease;
             display: inline-flex;
             align-items: center;
             justify-content: center;
+            cursor: pointer;
         }
 
         .btn-primary-custom {
@@ -465,11 +467,17 @@
                     <div class="collapse navbar-collapse" id="mainNav">
                         <ul class="navbar-nav ms-auto align-items-lg-center">
                             <li class="nav-item"><a class="nav-link" href="{{ route('landing') }}">Home</a></li>
-                            <li class="nav-item"><a class="nav-link" href="{{ route('loan.apply') }}">Apply</a></li>
+                            <li class="nav-item">
+                                <button class="nav-link border-0 bg-transparent" type="button" data-bs-toggle="modal" data-bs-target="#loanApplicationInfoModal">
+                                    How To Apply
+                                </button>
+                            </li>
                             <li class="nav-item"><a class="nav-link" href="{{ route('loan.calculator') }}">Loan Calculator</a></li>
                             <li class="nav-item"><a class="nav-link" href="{{ route('landing') }}#about">About Us</a></li>
                             <li class="nav-item ms-lg-3">
-                                <a class="btn btn-primary-custom" href="{{ route('loan.apply') }}">Get Started</a>
+                                <button class="btn btn-primary-custom" type="button" data-bs-toggle="modal" data-bs-target="#loanApplicationInfoModal">
+                                    Get Started
+                                </button>
                             </li>
                         </ul>
                     </div>
@@ -505,6 +513,29 @@
             </div>
         </div>
     </footer>
+
+    <div class="modal fade" id="loanApplicationInfoModal" tabindex="-1" aria-labelledby="loanApplicationInfoModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="loanApplicationInfoModalLabel">How to apply for a loan at Quick Aid Loans</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p>To begin, email <a href="mailto:Info@mahafu.com">loanofficer@mahafu.com</a> with:</p>
+                    <ul>
+                        <li>The loan amount you would like to request.</li>
+                        <li>Your current monthly salary or wage and payday frequency.</li>
+                    </ul>
+                    <p>Our team will review your enquiry. If you are selected to continue, we will send you the application link.</p>
+                    <p class="small text-muted mb-0">Please do not email identity documents, bank details, or other sensitive documents with your initial enquiry. Submit those through the application form only if requested.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>

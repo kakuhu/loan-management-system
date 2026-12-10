@@ -53,7 +53,7 @@
                     <div class="row g-3">
                         <div class="col-sm-6"><strong>Loan amount:</strong> <span id="principalAmount"></span></div>
                         <div class="col-sm-6"><strong>Interest:</strong> <span id="totalInterest"></span></div>
-                        <div class="col-sm-6"><strong>Admin fee (2.5%):</strong> <span id="adminFee"></span></div>
+                        <div class="col-sm-6"><strong>Admin fee (2%):</strong> <span id="adminFee"></span></div>
                         <div class="col-sm-6"><strong>Payout after fee:</strong> <span id="netPayout"></span></div>
                         <div class="col-sm-6"><strong>Total repayment:</strong> <span id="totalRepayment"></span></div>
                         <div class="col-sm-6"><strong>Weekly repayment:</strong> <span id="weeklyRepayment"></span></div>
@@ -77,7 +77,7 @@
                             </tbody>
                         </table>
                     </div>
-                    <p class="small text-muted mt-2 mb-0">A 2.5% admin fee is deducted from the loan payout.</p>
+                    <p class="small text-muted mt-2 mb-0">A 2% admin fee is deducted from the loan payout.</p>
                 </div>
             </div>
         </div>
@@ -165,7 +165,7 @@
         }
 
         const interest = amount * rate / 100;
-        const fee = amount * 0.025;
+        const fee = amount * 0.02;
         const repayment = amount + interest;
 
         document.getElementById('principalAmount').textContent = formatAmount(amount);

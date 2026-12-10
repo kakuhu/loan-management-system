@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Applicant extends Model
 {
@@ -58,5 +60,15 @@ class Applicant extends Model
             'declaration_accepted_at' => 'datetime',
             'admin_decision_at' => 'datetime',
         ];
+    }
+
+    public function closureRequests(): HasMany
+    {
+        return $this->hasMany(LoanClosureRequest::class);
+    }
+
+    public function latestClosureRequest(): HasOne
+    {
+        return $this->hasOne(LoanClosureRequest::class)->latestOfMany();
     }
 }
