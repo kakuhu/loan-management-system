@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\LoanApprovedMail;
+use App\Mail\LoanRejectedMail;
 use App\Models\Applicant;
 use App\Models\LoanClosureRequest;
 use App\Services\AuditLogger;
@@ -111,24 +112,31 @@ class LoanWorkflowController extends Controller
             'decision' => $validated['decision'],
         ]);
 
-        if ($validated['decision'] === 'APPROVED' && filled($applicant->email)) {
+        if (filled($applicant->email)) {
+            $decisionLabel = strtolower($validated['decision']);
+            $mail = $validated['decision'] === 'APPROVED'
+                ? new LoanApprovedMail($applicant)
+                : new LoanRejectedMail($applicant);
+
             try {
-                Mail::to($applicant->email)->queue(new LoanApprovedMail($applicant));
+                Mail::to($applicant->email)->send($mail);
             } catch (Throwable $exception) {
-                Log::error('Loan approval was recorded, but its email could not be queued.', [
+                Log::error('Loan decision was recorded, but its email could not be sent.', [
                     'applicant_id' => $applicant->id,
+                    'decision' => $validated['decision'],
                     'exception' => $exception::class,
                 ]);
 
                 return redirect()->route('admin.applicants')
-                    ->with('warning', 'The approval was recorded, but its email could not be queued. Check the queue configuration and retry the notification.');
+                    ->with('warning', "The {$decisionLabel} was recorded, but its email could not be sent. Check the mail configuration.");
             }
 
             return redirect()->route('admin.applicants')
-                ->with('success', 'Final decision recorded successfully. Approval email queued for delivery.');
+                ->with('success', "Final decision recorded successfully. The {$decisionLabel} email was sent.");
         }
 
-        return redirect()->route('admin.applicants')->with('success', 'Final decision recorded successfully.');
+        return redirect()->route('admin.applicants')
+            ->with('warning', 'Final decision recorded successfully, but no email was sent because the applicant has no email address.');
     }
 
     public function requestClosureApproval(Request $request, Applicant $applicant): RedirectResponse

@@ -11,8 +11,8 @@
 
         <p>We are pleased to inform you that your loan application has been approved.</p>
 
-        <p><strong>Approved amount:</strong> ZMW {{ number_format($applicant->loan_amount ?? 0, 2) }}</p>
-        <p><strong>Loan duration:</strong> {{ $applicant->loan_duration ?? 'N/A' }} months</p>
+        <p><strong>Amount to be disbursed after the processing fee:</strong> ZMW {{ number_format($amountToDisburse, 2) }}</p>
+        <p><strong>Loan duration:</strong> {{ $durationWeeks === null ? 'N/A' : $durationWeeks . ' weeks' }}</p>
 
         <p>The next step is for our team to reach out with the disbursement and documentation details.</p>
 

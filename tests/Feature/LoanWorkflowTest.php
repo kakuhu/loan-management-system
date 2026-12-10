@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\LoanApprovedMail;
+use App\Mail\LoanRejectedMail;
 use App\Models\Admin;
 use App\Models\Applicant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -650,7 +651,8 @@ class LoanWorkflowTest extends TestCase
             'nrc' => '123',
             'contacts' => '0977000000',
             'loan_amount' => 5000,
-            'loan_duration' => 12,
+            'loan_processing_fee' => 100,
+            'loan_duration' => 5,
             'loan_status' => 'RECOMMENDED',
             'source' => 'loan_officer',
             'reg_date' => now()->toDateString(),
@@ -666,13 +668,55 @@ class LoanWorkflowTest extends TestCase
 
         $response->assertRedirect('/admin/recent-applicants');
 
-        Mail::assertQueued(LoanApprovedMail::class, function ($mail) use ($applicant) {
+        Mail::assertSent(LoanApprovedMail::class, function ($mail) use ($applicant) {
             return $mail->hasTo($applicant->email)
-                && $mail->applicant->id === $applicant->id;
+                && $mail->applicant->id === $applicant->id
+                && str_contains($mail->render(), 'loan application has been approved')
+                && str_contains($mail->render(), 'ZMW 4,900.00')
+                && str_contains($mail->render(), '5 weeks');
         });
+        Mail::assertNothingQueued();
     }
 
-    public function test_email_queue_failure_does_not_reverse_admin_loan_approval(): void
+    public function test_salary_backed_approval_email_reports_net_disbursement_and_four_weeks(): void
+    {
+        Mail::fake();
+
+        $admin = Admin::create([
+            'username' => 'salary-backed-email-admin',
+            'password' => Hash::make('adminpass'),
+            'role' => 'admin',
+        ]);
+
+        $applicant = Applicant::create([
+            'name' => 'Salary Backed Client',
+            'email' => 'salary-backed@example.com',
+            'nrc' => 'salary-backed-nrc',
+            'contacts' => '0977000000',
+            'loan_amount' => 5000,
+            'loan_processing_fee' => 100,
+            'loan_duration' => 1,
+            'loan_status' => 'RECOMMENDED',
+            'source' => 'web',
+            'reg_date' => now()->toDateString(),
+        ]);
+
+        $this->withSession([
+            'admin_id' => $admin->id,
+            'admin_name' => 'salary-backed-email-admin',
+        ])->post('/admin/applications/'.$applicant->id.'/decision', [
+            'decision' => 'APPROVED',
+        ])->assertRedirect('/admin/recent-applicants');
+
+        Mail::assertSent(LoanApprovedMail::class, function ($mail) use ($applicant) {
+            return $mail->hasTo($applicant->email)
+                && str_contains($mail->render(), 'ZMW 4,900.00')
+                && str_contains($mail->render(), '4 weeks');
+        });
+        Mail::assertNothingQueued();
+    }
+
+    public function test_email_send_failure_does_not_reverse_admin_loan_approval(): void
     {
         $admin = Admin::create([
             'username' => 'queue-failure-admin',
@@ -692,10 +736,18 @@ class LoanWorkflowTest extends TestCase
             'reg_date' => now()->toDateString(),
         ]);
 
+        $pendingMail = new class
+        {
+            public function send($mail): void
+            {
+                throw new \RuntimeException('SMTP unavailable');
+            }
+        };
+
         Mail::shouldReceive('to')
             ->once()
             ->with($applicant->email)
-            ->andThrow(new \RuntimeException('Queue unavailable'));
+            ->andReturn($pendingMail);
 
         $this->withSession([
             'admin_id' => $admin->id,
@@ -714,6 +766,8 @@ class LoanWorkflowTest extends TestCase
 
     public function test_admin_can_reject_application_with_comments_for_staff(): void
     {
+        Mail::fake();
+
         $admin = Admin::create([
             'username' => 'adminuser',
             'password' => Hash::make('adminpass'),
@@ -745,6 +799,62 @@ class LoanWorkflowTest extends TestCase
             'id' => $applicant->id,
             'loan_status' => 'REJECTED',
             'review_notes' => 'Income documents were incomplete.',
+        ]);
+
+        Mail::assertSent(LoanRejectedMail::class, function ($mail) use ($applicant) {
+            return $mail->hasTo($applicant->email)
+                && $mail->applicant->id === $applicant->id
+                && str_contains($mail->render(), 'Income documents were incomplete.');
+        });
+        Mail::assertNothingQueued();
+    }
+
+    public function test_email_send_failure_does_not_reverse_admin_loan_rejection(): void
+    {
+        $admin = Admin::create([
+            'username' => 'rejection-queue-failure-admin',
+            'password' => Hash::make('adminpass'),
+            'role' => 'admin',
+        ]);
+
+        $applicant = Applicant::create([
+            'name' => 'Rejection Without Mail',
+            'email' => 'rejection-queue-failure@example.com',
+            'nrc' => 'rejection-queue-failure-nrc',
+            'contacts' => '0977000000',
+            'loan_amount' => 5000,
+            'loan_duration' => 12,
+            'loan_status' => 'RECOMMENDED',
+            'source' => 'loan_officer',
+            'reg_date' => now()->toDateString(),
+        ]);
+
+        $pendingMail = new class
+        {
+            public function send($mail): void
+            {
+                throw new \RuntimeException('SMTP unavailable');
+            }
+        };
+
+        Mail::shouldReceive('to')
+            ->once()
+            ->with($applicant->email)
+            ->andReturn($pendingMail);
+
+        $this->withSession([
+            'admin_id' => $admin->id,
+            'admin_name' => 'rejection-queue-failure-admin',
+        ])->post('/admin/applications/'.$applicant->id.'/decision', [
+            'decision' => 'REJECTED',
+            'review_notes' => 'The required documents were incomplete.',
+        ])->assertRedirect('/admin/recent-applicants')
+            ->assertSessionHas('warning');
+
+        $this->assertDatabaseHas('applicants', [
+            'id' => $applicant->id,
+            'loan_status' => 'REJECTED',
+            'review_notes' => 'The required documents were incomplete.',
         ]);
     }
 

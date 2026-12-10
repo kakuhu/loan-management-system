@@ -104,7 +104,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="next_of_kin_phone">Phone Number</label>
-                                <input id="next_of_kin_phone" type="number" name="next_of_kin_phone" value="{{ old('next_of_kin_phone') }}" class="form-control" maxlength="15" required>
+                                <input id="next_of_kin_phone" type="text" name="next_of_kin_phone" value="{{ old('next_of_kin_phone') }}" class="form-control" maxlength="10" maxlength="10" minlength="10" pattern="[0-9]{10}" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="next_of_kin_relationship">Relationship</label>
