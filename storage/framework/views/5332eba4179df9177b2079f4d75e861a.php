@@ -525,7 +525,8 @@
                     <p>To begin, email <a href="mailto:Info@mahafu.com">loanofficer@mahafu.com</a> with:</p>
                     <ul>
                         <li>The loan amount you would like to request.</li>
-                        <li>Your current monthly salary or wage and payday frequency.</li>
+                        <li>Your current NET salary and payday.</li>
+                        <li>Your District and Province.</li>
                     </ul>
                     <p>Our team will review your enquiry. If you are selected to continue, we will send you the application link.</p>
                     <p class="small text-muted mb-0">Please do not email identity documents, bank details, or other sensitive documents with your initial enquiry. Submit those through the application form only if requested.</p>
