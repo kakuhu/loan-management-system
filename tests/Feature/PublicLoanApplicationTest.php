@@ -47,7 +47,7 @@ class PublicLoanApplicationTest extends TestCase
             ->assertSee('15%')
             ->assertSee('25%')
             ->assertSee('30%')
-            ->assertSee('Admin fee (2.5%)')
+            ->assertSee('Admin fee (2%)')
             ->assertSee('The admin fee is deducted from the payout.')
             ->assertSee('const interest = amount * rate / 100;', false);
     }

@@ -62,7 +62,7 @@
                             </div>
                             <div class="col-12">
                                 <label class="form-label" for="email">Email Address <span class="text-danger">*</span></label>
-                                <input id="email" type="email" name="email" value="<?php echo e(old('email')); ?>" class="form-control" maxlength="20" required>
+                                <input id="email" type="email" name="email" value="<?php echo e(old('email')); ?>" class="form-control" maxlength="100" required>
                             </div>
                             <div class="col-12">
                                 <label class="form-label" for="contacts">Phone Number <span class="text-danger">*</span></label>
@@ -71,7 +71,7 @@
                             <div class="col-12"><span class="form-label">Residential Address <span class="text-danger">*</span></span></div>
                             <div class="col-12">
                                 <label class="form-label" for="residential_address">Street Address</label>
-                                <input id="residential_address" type="text" name="residential_address" value="<?php echo e(old('residential_address')); ?>" class="form-control" maxlength="30" required>
+                                <input id="residential_address" type="text" name="residential_address" value="<?php echo e(old('residential_address')); ?>" class="form-control" maxlength="100" required>
                             </div>
                             <div class="col-12">
                                 <label class="form-label" for="residential_address_line_2">Street Address Line 2</label>
@@ -131,7 +131,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="employee_number">Employee Number <span class="text-danger">*</span></label>
-                                <input id="employee_number" type="text" name="employee_number" value="<?php echo e(old('employee_number')); ?>" class="form-control" maxlength="15" required>
+                                <input id="employee_number" type="text" name="employee_number" value="<?php echo e(old('employee_number')); ?>" class="form-control" maxlength="30" required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="monthly_net_salary">Monthly Net Salary (K) <span class="text-danger">*</span></label>
